@@ -158,6 +158,7 @@ a.big{box-sizing:border-box;text-align:center;text-decoration:none;line-height:3
 .steps{margin:10px 0 14px;padding-left:22px;font-size:17px}
 .steps li{margin-bottom:10px}
 .note{margin-top:14px;font-size:14.5px;color:var(--mut)}
+.warnbox{margin:10px 0 4px;padding:12px 14px;border-radius:12px;background:#fff7e6;border:1px solid #f0c36d;font-size:16px;line-height:1.4;overflow-wrap:anywhere}
 .addc{display:block;width:100%;min-height:46px;margin:0 0 12px;border:2px dashed #b7c0cc;border-radius:12px;background:none;font-size:15.5px;font-weight:700;color:#344054}
 .fine.rm{margin:0 2px 12px}
 
@@ -573,7 +574,7 @@ function fileName(profile, range) {
 // ---------------------------------------------------------------------------
 // The page
 // ---------------------------------------------------------------------------
-var VERSION = '0.5';
+var VERSION = '0.6';
 var TEST = /[?&]test\b/.test(location.search);          // ?test keeps test data apart from real hours
 var KEY = TEST ? 'taclock.test.v1' : 'taclock.v1';
 var SYNC_URL = CONFIG.syncUrl;                           // test data never goes to the real sheet:
@@ -635,6 +636,8 @@ var ua = navigator.userAgent || '';
 var standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
 var isAndroid = /Android/.test(ua);
 var isIOS = !isAndroid && (/iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+// On an iPhone only Safari itself is sure to offer "Add to Home Screen": a page opened inside a mail or chat app, or in another browser, may not.
+var notSafari = isIOS && (!/Safari\//.test(ua) || /CriOS|FxiOS|EdgiOS|OPiOS|GSA\//.test(ua));
 
 // ---- small helpers ----
 function findEntry(id) {
@@ -819,11 +822,13 @@ function focusLastCourse(root) {
 function renderSetup() {
   var h = '<div class="setupbox">';
   if (isIOS && !standalone && !skipInstall) {
+    var addr = location.host + location.pathname;
     h += '<h2>First, put TA Clock on your home screen</h2>' +
-      '<ol class="steps"><li>Tap the <b>Share</b> button of Safari (the square with an arrow).</li>' +
-      '<li>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</li>' +
+      (notSafari ? '<p class="warnbox">This page is not open in Safari. Open <b>Safari</b> and go to<br><b>' + esc(addr) + '</b></p>' : '') +
+      '<ol class="steps"><li>Tap <b>&middot;&middot;&middot;</b> at the bottom of Safari, then <b>Share</b>. If you already see the Share button (a square with an arrow), tap that.</li>' +
+      '<li>Scroll down the list and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li>' +
       '<li>Close Safari and open <b>TA Clock</b> from your home screen.</li></ol>' +
-      '<p class="fine">No Share button? Open this page in Safari first.</p>' +
+      (notSafari ? '' : '<p class="fine">No <b>Add to Home Screen</b> in the list? Then this page is open inside another app. Open Safari itself and go to <b>' + esc(addr) + '</b></p>') +
       '<button class="link" data-a="skipinstall">Use it in the browser instead</button>';
   } else {
     h += '<h2>Welcome</h2><p>Two questions, asked only once.</p>' + profileFields(draft.name, draft.courses, false) +
@@ -1432,8 +1437,17 @@ window.addEventListener('beforeinstallprompt', function (e) {
   if (!S.profile) render();
 });
 window.addEventListener('appinstalled', function () { deferredPrompt = null; if (!S.profile) render(); });
-window.addEventListener('error', function () {
-  try { toast('Something went wrong. Your saved hours are safe: close the app and open it again.', null, null, 9000); } catch (e) {}
+function ownError(e) {      // true when the error is in this page's own script, not in something the phone or an add-on put into the page
+  var f = String((e && e.filename) || '');
+  return !!f && f.split('#')[0].split('?')[0] === location.href.split('#')[0].split('?')[0];
+}
+window.addEventListener('error', function (e) {
+  var what = '';
+  try {
+    if (!ownError(e)) return;
+    what = String(e.message || '').slice(0, 90) + (e.lineno ? ', line ' + e.lineno : '');
+  } catch (x) {}
+  try { toast('Something went wrong. Your saved hours are safe: close the app and open it again.' + (what ? ' (' + what + ')' : ''), null, null, 12000); } catch (x) {}
 });
 
 if (TEST) {
@@ -1441,7 +1455,7 @@ if (TEST) {
     get state() { return S; },
     set: function (s) { S = s; save(); if (sheet) closeSheet(); render(); },
     render: render, tick: tick, mailUrl: mailUrl, reportText: reportText, config: CONFIG,
-    checkNote: checkNote, form: FORM, pending: pending, formLink: formLink, readLine: readLine, syncUrl: SYNC_URL, syncItems: syncItems, syncNow: syncNow, get syncBusy() { return syncBusy; }, get syncFails() { return syncFails; },
+    checkNote: checkNote, ownError: ownError, form: FORM, pending: pending, formLink: formLink, readLine: readLine, syncUrl: SYNC_URL, syncItems: syncItems, syncNow: syncNow, get syncBusy() { return syncBusy; }, get syncFails() { return syncFails; },
     csv: function () { return buildCSV(S.profile, S.entries, currentRange()); }
   };
 }

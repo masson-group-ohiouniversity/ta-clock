@@ -217,12 +217,14 @@ noscript p{padding:24px;font-size:18px}
 // Settings. Everything a department may want to change is in this block.
 // ---------------------------------------------------------------------------
 var CONFIG = {
-  syncUrl: '',                     // web address of a Google sheet (see google-sheet/Code.gs); not used at present
-  form: {                          // the Microsoft form through which each entry goes to the department; empty url = not used
-    // address of the form "TA Clock: send this entry", and its three questions as "Get Pre-filled URL" names them
-    url: 'https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=B4Aw83xHcEqIiTRhGBfFWtw_aNoAG_lEjZS0nFoe82NUREVKSThFMVJJMEZFQllLWUcxTFZPQUlYUy4u',
-    entry: 'r8d79604db82d457f8751d291d24bf6b5', course: 'r88dd354d88de4d7da226d951e4e3db61', note: 'reee983967b66430ab65e864f4c8bf767',
+  send: {                          // each entry goes to the department by itself, right after STOP
+    // address of the department's workflow "TA Clock: receive entries" (Teams / Power Automate); empty = nothing is sent
+    url: 'https://defaultf3308007477c4a70888934611817c5.5a.environment.api.powerplatform.com/powerautomate/automations/direct/cu/13/workflows/72b230294008454493d632311ac1aff7/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=X88F9VOj48qyAlVmXEwc31sNXfR6HBN3q_GfFJKzBAg',
     salt: 'q8Zr2mVx7Lp4'           // goes into the check code of every line; the department workbook holds the same text
+  },
+  signin: {                        // the Microsoft form a TA submits once per phone: it ties the phone to the OHIO account
+    url: 'https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=B4Aw83xHcEqIiTRhGBfFWtw_aNoAG_lEjZS0nFoe82NUREVKSThFMVJJMEZFQllLWUcxTFZPQUlYUy4u',
+    code: 'r8d79604db82d457f8751d291d24bf6b5'      // its one question, as "Get Pre-filled URL" names it
   },
   reportEmail: '',                 // address the report goes to; empty = the TA types it
   reportTo: 'the graduate chair',  // how that person is named on the Send report page
@@ -509,13 +511,20 @@ function entryRow(profile, e) {
     note: e.flag ? (e.note || '') : '', entered: w ? isoDate(w) + ' ' + hm24(w) : '',
     recorded: isoDate(e.created) + ' ' + hm24(e.created), changed: e.changed ? isoDate(e.changed) + ' ' + hm24(e.changed) : '' };
 }
-// ---- one entry as one line of plain characters, for the department's form ----
-// The last field is a check code. The department workbook calculates it again, so a line that somebody
-// changed in the form before sending it is marked there. Fields: version, entry id, version of the entry,
-// P (an entry) or D (a deleted entry), semester, Monday of the week, day, start, end, minutes, category,
-// activity, how recorded, entered by hand on, recorded on, changed on, check code.
-var LINE_V = 'TA1', LINE_FIELDS = 16, CODE_B = 131, CODE_P = 999983;
-function ascii(v) { return String(v == null ? '' : v).replace(/\|/g, '/').replace(/[^\x20-\x7e]/g, '?'); }
+// ---- one entry as one line of plain characters, for the department's workbook ----
+// The last field is a check code. The department workbook calculates it again, so a line that did not come
+// from the app is marked there. Fields: version of the format, entry id, version of the entry, P (an entry) or
+// D (a deleted entry), phone id, name as typed, course, semester, Monday of the week, day, start, end, minutes,
+// category, activity, how recorded, explanation, entered by hand on, recorded on, changed on, check code.
+var LINE_V = 'TA2', LINE_FIELDS = 20, REG_V = 'TA2R', CODE_B = 131, CODE_P = 999983;
+// Plain characters only: accents are dropped, the quotes and dashes a phone puts in by itself become simple ones.
+function ascii(v) {
+  var s = String(v == null ? '' : v);
+  try { s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (e) {}
+  return s.replace(/[\u2018\u2019\u201a\u2032]/g, "'").replace(/[\u201c\u201d\u201e\u2033]/g, '"')
+    .replace(/[\u2010-\u2015\u2212]/g, '-').replace(/\u2026/g, '...').replace(/[\u00a0\u2000-\u200a\u202f]/g, ' ')
+    .replace(/\|/g, '/').replace(/[^\x20-\x7e]/g, '?');
+}
 function checkCode(text) {
   var h = 7, i;
   for (i = 0; i < text.length; i++) h = (h * CODE_B + text.charCodeAt(i)) % CODE_P;
@@ -523,37 +532,39 @@ function checkCode(text) {
 }
 function sealLine(fields) {
   var body = fields.map(ascii).join('|');
-  return body + '|' + checkCode(body + '|' + CONFIG.form.salt);
+  return body + '|' + checkCode(body + '|' + CONFIG.send.salt);
 }
-function entryLine(profile, e) {
+function entryLine(profile, device, e) {
   var r = entryRow(profile, e);
-  return sealLine([LINE_V, r.id, e.rev || 1, 'P', r.semester, r.week, r.date, r.start, r.end, r.min, r.cat, r.act, r.how, r.entered, r.recorded, r.changed]);
+  return sealLine([LINE_V, r.id, e.rev || 1, 'P', device, ascii(r.name).slice(0, 60), ascii(r.course).slice(0, 30), r.semester, r.week, r.date,
+    r.start, r.end, r.min, r.cat, r.act, r.how, ascii(r.note).slice(0, 160), r.entered, r.recorded, r.changed]);
 }
-function goneLine(id) { return sealLine([LINE_V, id, 0, 'D', '', '', '', '', '', '', '', '', '', '', '', '']); }
+function goneLine(device, id) { return sealLine([LINE_V, id, 0, 'D', device, '', '', '', '', '', '', '', '', '', '', '', '', '', '', '']); }
+// The code of this phone, for the one-time sign-in.
+function regLine(device) { return sealLine([REG_V, device]); }
 // Reads a line back: its fields if the check code fits, otherwise null.
 function readLine(line) {
   line = String(line);
   var k = line.lastIndexOf('|'), body = line.slice(0, k), f = body.split('|');
-  if (k < 0 || f.length !== LINE_FIELDS || f[0] !== LINE_V) return null;
-  if (String(checkCode(body + '|' + CONFIG.form.salt)) !== line.slice(k + 1)) return null;
-  return { id: f[1], rev: +f[2], op: f[3], semester: f[4], week: f[5], date: f[6], start: f[7], end: f[8], min: +f[9],
-    cat: f[10], act: f[11], how: f[12], entered: f[13], recorded: f[14], changed: f[15] };
+  if (k < 0 || String(checkCode(body + '|' + CONFIG.send.salt)) !== line.slice(k + 1)) return null;
+  if (f[0] === REG_V && f.length === 2) return { reg: true, device: f[1] };
+  if (f.length !== LINE_FIELDS || f[0] !== LINE_V) return null;
+  return { id: f[1], rev: +f[2], op: f[3], device: f[4], name: f[5], course: f[6], semester: f[7], week: f[8], date: f[9], start: f[10],
+    end: f[11], min: +f[12], cat: f[13], act: f[14], how: f[15], note: f[16], entered: f[17], recorded: f[18], changed: f[19] };
 }
 // What still has to go to the department: every entry not sent in its present version, oldest first, then the deletions.
-function pendingItems(profile, entries, gone) {
+function pendingItems(profile, device, entries, gone) {
   var items = [];
   entries.slice().sort(function (a, b) { return a.start - b.start; }).forEach(function (e) {
     if ((e.sent || 0) === (e.rev || 1)) return;
-    items.push({ kind: 'put', id: e.id, rev: e.rev || 1, line: entryLine(profile, e), course: e.course || '', note: e.flag ? (e.note || '') : '' });
+    items.push({ kind: 'put', id: e.id, rev: e.rev || 1, line: entryLine(profile, device, e) });
   });
-  (gone || []).forEach(function (g) { items.push({ kind: 'del', id: g.id, rev: 0, line: goneLine(g.id), course: '', note: '' }); });
+  (gone || []).forEach(function (g) { items.push({ kind: 'del', id: g.id, rev: 0, line: goneLine(device, g.id) }); });
   return items;
 }
-// The address that opens the form with one of these filled in.
-function formLink(item) {
-  var f = CONFIG.form;
-  function q(name, v) { return name && v !== '' ? '&' + name + '=' + encodeURIComponent(String(v)) : ''; }
-  return f.url + (f.url.indexOf('?') < 0 ? '?' : '') + q(f.entry, item.line) + q(f.course, item.course) + q(f.note, item.note);
+// The address that opens the sign-in form with the code of this phone filled in.
+function signinLink(url, question, device) {
+  return url + (url.indexOf('?') < 0 ? '?' : '&') + question + '=' + encodeURIComponent(regLine(device));
 }
 function buildCSV(profile, entries, range) {
   var list = inRange(entries, range.a, range.b).sort(function (a, b) { return a.start - b.start; });
@@ -574,18 +585,18 @@ function fileName(profile, range) {
 // ---------------------------------------------------------------------------
 // The page
 // ---------------------------------------------------------------------------
-var VERSION = '0.6';
+var VERSION = '0.7';
 var TEST = /[?&]test\b/.test(location.search);          // ?test keeps test data apart from real hours
 var KEY = TEST ? 'taclock.test.v1' : 'taclock.v1';
-var SYNC_URL = CONFIG.syncUrl;                           // test data never goes to the real sheet:
-if (TEST) { SYNC_URL = (/[?&]sync=([^&#]+)/.exec(location.search) || [])[1]; SYNC_URL = SYNC_URL ? decodeURIComponent(SYNC_URL) : ''; }
-// The Microsoft form. Test data does not go to the real one: with ?test the form is off, ?test&form=<address> names
-// another page to open instead, and only ?test&form=live uses the real form (for a trial with made-up entries).
-if (TEST) {
-  var tf = (/[?&]form=([^&#]+)/.exec(location.search) || [])[1];
-  if (tf !== 'live') CONFIG.form = { url: tf ? decodeURIComponent(tf) : '', entry: 'rE', course: 'rC', note: 'rN', salt: CONFIG.form.salt };
+// Test data never goes to the department: with ?test nothing is sent and the sign-in step is off.
+// ?test&send=<address> posts to another address and ?test&signin=<address> opens another page;
+// only ?test&send=live&signin=live use the real ones (for a trial with made-up entries).
+function testAddr(name, live) {
+  var m = (new RegExp('[?&]' + name + '=([^&#]+)').exec(location.search) || [])[1];
+  return !m ? '' : m === 'live' ? live : decodeURIComponent(m);
 }
-var FORM = !!(CONFIG.form.url && CONFIG.form.entry);
+var SEND_URL = TEST ? testAddr('send', CONFIG.send.url) : CONFIG.send.url;
+var SIGNIN_URL = TEST ? testAddr('signin', CONFIG.signin.url) : CONFIG.signin.url;
 var $ = function (id) { return document.getElementById(id); };
 
 function esc(s) {
@@ -598,7 +609,7 @@ function esc(s) {
 var storageOK = true;
 try { localStorage.setItem(KEY + '.probe', '1'); localStorage.removeItem(KEY + '.probe'); } catch (e) { storageOK = false; }
 
-function blankState() { return { v: 1, device: uid(), profile: null, active: null, entries: [], gone: [] }; }
+function blankState() { return { v: 1, route: 2, device: uid(), profile: null, active: null, entries: [], gone: [] }; }
 function loadState() {
   var raw = null, o;
   try { raw = localStorage.getItem(KEY); } catch (e) { return blankState(); }
@@ -609,6 +620,11 @@ function loadState() {
       if (o.profile && !(Array.isArray(o.profile.courses) && o.profile.courses.length)) o.profile = null;   // asks again
       if (!Array.isArray(o.gone)) o.gone = [];
       o.entries.forEach(function (e) { if (!e.rev) e.rev = 1; if (!e.sent) e.sent = 0; });
+      if (!o.device) o.device = uid();
+      if (o.route !== 2) {              // hours sent the old way (through the form) go once more, the new way
+        o.entries.forEach(function (e) { e.sent = 0; });
+        delete o.handed; o.route = 2;
+      }
       return o;
     }
   } catch (e) {}
@@ -619,7 +635,7 @@ function store() {
   try { localStorage.setItem(KEY, JSON.stringify(S)); return true; }
   catch (e) { toast('This phone could not save. Free some space, then try again.', null, null, 9000); return false; }
 }
-function save() { var ok = store(); queueSync(); return ok; }      // saved on the phone first, then sent
+function save() { var ok = store(); queueSend(); return ok; }      // saved on the phone first, then sent
 
 var S = loadState();
 var view = 'clock';          // clock | hours | report
@@ -645,9 +661,7 @@ function findEntry(id) {
   return null;
 }
 function removeEntry(id) {
-  var e = findEntry(id);
-  var told = (e && (e.sent || 0) > 0) || syncBusy || (S.handed && S.handed.id === id);
-  if (e && (SYNC_URL || FORM) && told) S.gone.push({ id: id });     // the department has to drop it too
+  if (findEntry(id) && SEND_URL) S.gone.push({ id: id });     // the department has to drop it too
   S.entries = S.entries.filter(function (x) { return x.id !== id; });
 }
 function courses() { return (S.profile && S.profile.courses) || []; }
@@ -771,7 +785,8 @@ function renderIdle() {
   var ready = !!(sel && c);
   var hint = ready ? (m ? c + ' \u00b7 ' : '') + actLabel(sel)
     : (m ? 'Tap the course and the activity, then START' : 'Tap what you are doing, then START');
-  $('main').innerHTML = (FORM && pending().length ? syncHTML() : '') + (m ? '<p class="step">Which course?</p>' + chipsHTML(selCourse, 'pickcourse') : '') +
+  lastNotice = clockNotice();
+  $('main').innerHTML = lastNotice + (m ? '<p class="step">Which course?</p>' + chipsHTML(selCourse, 'pickcourse') : '') +
     '<p class="step">What are you doing?</p>' + pickerHTML(sel, 'pick') +
     '<div class="gozone"><button id="go" class="go' + (ready ? ' ready' : '') + '" data-a="go">START</button>' +
     '<p id="gohint" class="gohint' + (ready ? ' ready' : '') + '">' + esc(hint) + '</p></div>';
@@ -847,7 +862,7 @@ function renderHours() {
   var h = runbarHTML() +
     '<div class="stats"><div class="stat"><span>This week</span><b>' + fmtDur(wk) + '</b></div>' +
     '<div class="stat"><span>' + term.label + '</span><b>' + fmtDur(tm) + '</b></div></div>' +
-    syncHTML() + '<button class="big second" data-a="add">+ Add time I forgot to clock</button>';
+    signinHTML() + syncHTML() + '<button class="big second" data-a="add">+ Add time I forgot to clock</button>';
   var weeks = groupByWeek(S.entries), sc = showCourses();
   if (!weeks.length) h += '<p class="empty">Nothing recorded yet.<br>Go to <b>Clock</b>, tap what you are doing, then START.</p>';
   weeks.forEach(function (w) {
@@ -871,8 +886,7 @@ function renderReport() {
   var now = Date.now(), r = periodRange(period, now), t = totals(inRange(S.entries, r.a, r.b));
   var P = [['term', termOf(now).label], ['week', 'This week'], ['last', 'Last week'], ['all', 'Everything']];
   var h = runbarHTML() + '<p class="step">Send your hours to ' + esc(CONFIG.reportTo) + '</p>' +
-    (SYNC_URL ? '<p class="fine auto">Your hours already go to the department by themselves. Use this page only when you are asked for a report.</p>' : '') +
-    (FORM ? '<p class="fine auto">The department gets each entry when you send it after STOP. Use this page only when you are asked for a report.</p>' : '') +
+    (SEND_URL ? '<p class="fine auto">Your hours already go to the department by themselves. Use this page only when you are asked for a report.</p>' : '') +
     '<div class="seg">';
   P.forEach(function (p) {
     h += '<button data-a="period" data-p="' + p[0] + '" class="' + (period === p[0] ? 'on' : '') + '" aria-pressed="' + (period === p[0]) + '">' + p[1] + '</button>';
@@ -933,8 +947,7 @@ function stopSession() {
     if (S.active || !e || !findEntry(e.id)) return;
     removeEntry(e.id); S.active = a; save(); view = 'clock'; render();
   };
-  if (e && FORM) openSend(undo);
-  else if (e) toast('Saved ' + fmtDur(e.min) + ' \u2013 ' + entryLabel(e), 'Undo', undo, 15000, 'ok');
+  if (e) toast('Saved ' + fmtDur(e.min) + ' \u2013 ' + entryLabel(e), 'Undo', undo, 15000, 'ok');
   else {
     toast('Less than a minute \u2013 nothing saved.', 'Keep going', function () {
       if (S.active) return;
@@ -1008,7 +1021,7 @@ function openFix(forced) {
       var err = checkNote($('f-note').value);
       if (err) { $('fix-err').textContent = err; $('f-note').focus(); return; }
       var e = makeEntry(a.key, start, dur, 'fixed', Date.now(), a.course, $('f-note').value);
-      S.entries.push(e); S.active = null; save(); closeSheet(); render(); openSend();
+      S.entries.push(e); S.active = null; save(); closeSheet(); render();
       toast('Saved ' + fmtDur(e.min) + ' \u2013 ' + entryLabel(e), null, null, 6000, 'ok');
     },
     drop: function () { S.active = null; save(); closeSheet(); render(); toast('Session deleted.'); },
@@ -1088,14 +1101,14 @@ function openEntry(id) {
           if (byHand) { e.note = note; if (timeChanged || noteChanged || !e.hand) e.hand = t; }
         }
       }
-      save(); closeSheet(); render(); openSend();
+      save(); closeSheet(); render();
       toast('Saved ' + fmtDur(dur) + ' \u2013 ' + entryLabel({ key: r.key, course: r.course }), null, null, 5000, 'ok');
     },
     del: function () {
       openSheet('<h2>Delete this entry?</h2><p><b>' + esc(entryLabel(e)) + '</b>, ' + fmtDay(e.start) + ', ' + fmtDur(e.min) +
         ' will be removed from your hours.</p><button class="big dangerbg" data-a="yes">Yes, delete it</button>' +
         '<button class="big second" data-a="close">No, keep it</button>', {
-        yes: function () { removeEntry(e.id); save(); closeSheet(); render(); toast('Entry deleted.'); openSend(); },
+        yes: function () { removeEntry(e.id); save(); closeSheet(); render(); toast('Entry deleted.'); },
         close: closeSheet
       });
     },
@@ -1114,16 +1127,18 @@ function openMenu() {
   openSheet('<h2>TA Clock</h2>' +
     '<button class="big second" data-a="help">How it works</button>' +
     '<button class="big second" data-a="profile">My name and courses</button>' +
+    (SIGNIN_URL ? '<button class="big second" data-a="signin">' + (S.reg ? 'OHIO sign-in: done on ' + fmtMD(S.reg) : 'Sign in with my OHIO account') + '</button>' : '') +
+    (SEND_URL ? '<button class="link" data-a="resend">Send all my hours again</button>' : '') +
     '<p class="fine">Your hours are kept on this phone. Version ' + VERSION + (TEST ? ' (test data)' : '') + '</p>' +
     '<button class="link" data-a="close">Close</button>', {
-    help: openHelp, profile: openProfile, close: closeSheet
+    help: openHelp, profile: openProfile, signin: function () { openSignin(false); }, resend: openResend, close: closeSheet
   });
 }
 function openHelp() {
   openSheet('<h2>How it works</h2><ol>' +
     '<li>Tap what you are doing, then the big <b>START</b> button.</li>' +
     '<li>Tap <b>STOP</b> when you are done. You can close the app in between: the clock keeps running.</li>' +
-    (FORM ? '<li>After STOP, tap <b>Open the form</b>, then <b>Submit</b> on the Microsoft page that opens. That is how the department gets the entry.</li>' : '') +
+    (SEND_URL ? '<li>Your hours go to the department by themselves. You have nothing to send.</li>' : '') +
     '<li>Forgot to start? Open <b>My hours</b> and tap <b>Add time I forgot to clock</b>. This works for the last ' + CONFIG.backDays + ' days only.</li>' +
     '<li>Forgot to stop? The app asks you how long you really worked the next time you open it.</li>' +
     '<li>Time you enter by hand needs one line saying what you did. It is marked for ' + esc(CONFIG.reportTo) + ', with the day and time you entered it.</li>' +
@@ -1213,141 +1228,128 @@ function copyText() {
   else byHand();
 }
 
-// ---- sending the hours to the department sheet ----
-// Every entry is saved on the phone first. It is then sent to the sheet, and sent again
-// until the sheet answers that it has it. Sending twice does no harm: the sheet keeps one row per entry.
-var syncBusy = false, syncMore = false, syncTimer = 0, syncFails = 0;
-function syncItems() {
-  var items = [];
-  if (!SYNC_URL || !S.profile) return items;
-  S.entries.forEach(function (e) {
-    if ((e.sent || 0) === e.rev) return;
-    var r = entryRow(S.profile, e);
-    r.op = 'put'; r.rev = e.rev;
-    items.push(r);
-  });
-  S.gone.forEach(function (g) { items.push({ op: 'del', id: g.id }); });
-  return items;
-}
-// ---- sending through the Microsoft form ----
-// The phone cannot put an entry into the department workbook by itself: the TA has to tap Submit on a Microsoft
-// page. So one entry at a time is handed to the form, already filled in, and the TA then says whether it went.
-function pending() { return FORM && S.profile ? pendingItems(S.profile, S.entries, S.gone) : []; }
-function itemText(it) {
-  var e = it.kind === 'put' ? findEntry(it.id) : null;
-  if (!e) return 'An entry you deleted. The department has to take it out as well.';
-  return entryLabel(e) + ' \u00b7 ' + fmtDay(e.start) + ' \u00b7 ' + fmtTime(e.start) + ' to ' + fmtTime(e.end) + ' \u00b7 ' + fmtDur(e.min);
-}
-function openSend(undo) {
-  var list = pending();
-  if (!list.length) return;
-  var it = list[0], more = list.length - 1;
-  openSheet('<h2>Send to the department</h2><p class="sendwhat">' + esc(itemText(it)) + '</p>' +
-    '<ol><li>Tap <b>Open the form</b>. A Microsoft page opens with this entry filled in.</li>' +
-    '<li>On that page, tap <b>Submit</b>.</li><li>Come back to TA Clock.</li></ol>' +
-    '<a class="big primary" data-a="formgo" target="_blank" rel="noopener" href="' + esc(formLink(it)) + '">Open the form</a>' +
-    (more ? '<p class="fine">' + more + (more === 1 ? ' more entry' : ' more entries') + ' to send after this one.</p>' : '') +
-    (undo ? '<button class="big second" data-a="undo">I am still working: undo STOP</button>' : '') +
-    '<button class="link" data-a="close">Later</button>', {
-    formgo: function () {                 // the link opens the form by itself; here the app only notes what went out
-      S.handed = { id: it.id, rev: it.rev, kind: it.kind, at: Date.now() };
-      store();
-      setTimeout(openAsk, 700);
-    },
-    undo: function () { closeSheet(); if (undo) undo(); },
-    close: function () { closeSheet(); render(); }
-  }, { kind: 'send' });
-}
-function openAsk() {
-  if (!S.handed) return;
-  openSheet('<h2>Was it sent?</h2><p>After you tap <b>Submit</b>, the Microsoft page says <b>Sent. Now go back to the TA Clock app.</b></p>' +
-    '<button class="big primary" data-a="yes">Yes, it was sent</button>' +
-    '<button class="big second" data-a="again">No, open the form again</button>' +
-    '<button class="link" data-a="close">I will send it later</button>', {
-    yes: function () {
-      confirmSent();
-      closeSheet(); render();
-      if (pending().length) openSend(); else toast('All your hours have been sent to the department.', null, null, 5000, 'ok');
-    },
-    again: function () { S.handed = null; store(); openSend(); },
-    close: function () { S.handed = null; store(); closeSheet(); render(); }
-  }, { kind: 'send', sticky: true });
-}
-function confirmSent() {
-  var h = S.handed, e;
-  if (!h) return;
-  if (h.kind === 'del') S.gone = S.gone.filter(function (g) { return g.id !== h.id; });
-  else { e = findEntry(h.id); if (e && (e.sent || 0) < h.rev) e.sent = h.rev; }     // changed since: it stays to be sent again
-  S.handed = null;
-  S.lastSync = Date.now();
+// ---- sending the hours to the department ----
+// Every entry is saved on the phone first. It then goes to the department's workflow, one line per entry, without
+// the TA doing anything, and goes again until the workflow has taken it. A line that arrives twice does no harm:
+// the department workbook keeps the newest version of each entry.
+var sendBusy = false, sendTimer = 0, sendFails = 0, sendAsked = false, lastNotice = '';
+function pending() { return SEND_URL && S.profile ? pendingItems(S.profile, S.device, S.entries, S.gone) : []; }
+function markSent(it) {
+  var e;
+  if (it.kind === 'del') S.gone = S.gone.filter(function (g) { return g.id !== it.id; });
+  else { e = findEntry(it.id); if (e && (e.sent || 0) < it.rev) e.sent = it.rev; }      // changed since: it stays to be sent again
+  S.lastSent = Date.now();
   store();
 }
-function syncHTML() {
-  if (FORM) {
-    var w = pending().length;
-    if (!w) return '<p class="sync ok">\u2713 All your hours have been sent to the department.</p>';
-    return '<div class="sync wait"><span>' + w + (w === 1 ? ' entry has' : ' entries have') + ' not been sent to the department yet.</span>' +
-      '<button data-a="sendform">Send now</button></div>';
+function postLine(line, leaving) {        // answers true when the workflow has taken the line
+  var opts = { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'omit', body: JSON.stringify({ line: line }) };
+  var kill = 0, ctl;
+  if (leaving) opts.keepalive = true;
+  else if (typeof AbortController === 'function') {
+    ctl = new AbortController(); opts.signal = ctl.signal;
+    kill = setTimeout(function () { ctl.abort(); }, 30000);
   }
-  if (!SYNC_URL) return '';
-  var n = syncItems().length;
-  if (!n) return '<p class="sync ok">\u2713 All your hours have been sent to the department.</p>';
-  return '<div class="sync wait"><span>' + n + (n === 1 ? ' entry is' : ' entries are') + ' waiting to be sent to the department. ' +
-    (syncFails >= 3 && navigator.onLine !== false ? 'Sending is not working right now. Your hours are safe on this phone.'
+  return fetch(SEND_URL, opts).then(function (r) { clearTimeout(kill); return r.status >= 200 && r.status < 300; },
+    function () { clearTimeout(kill); return false; });
+}
+function queueSend(ms) {
+  if (!SEND_URL) return;
+  clearTimeout(sendTimer);
+  sendTimer = setTimeout(sendNow, ms == null ? 300 : ms);
+}
+function sendNow(leaving) {
+  if (!SEND_URL || !S.profile || typeof fetch !== 'function') return;
+  var list = pending();
+  if (leaving === true) {            // the app is being closed: what is left goes out without waiting for the answer
+    list.slice(0, 6).forEach(function (it) {
+      try { postLine(it.line, true).then(function (ok) { if (ok) markSent(it); }); } catch (e) {}
+    });
+    return;
+  }
+  clearTimeout(sendTimer);
+  if (sendBusy) return;
+  if (!list.length) { if (sendFails) { sendFails = 0; refreshSync(); } return; }
+  sendBusy = true;
+  var it = list[0];
+  postLine(it.line).then(function (ok) {
+    sendBusy = false;
+    if (ok) { sendFails = 0; markSent(it); } else sendFails++;
+    refreshSync();
+    if (sendAsked && (!ok || !pending().length)) {        // the TA tapped Send now: say how it went
+      sendAsked = false;
+      if (ok) toast('All your hours have been sent to the department.', null, null, 5000, 'ok');
+      else toast('Sending did not work just now. Your hours are safe on this phone, and TA Clock keeps trying.', null, null, 8000);
+    }
+    if (ok) { if (pending().length) queueSend(700); }
+    else queueSend(Math.min(300000, 15000 * Math.pow(2, Math.min(sendFails - 1, 5))));     // 15 s, 30 s, ... 5 min
+  });
+}
+function syncHTML() {
+  if (!SEND_URL) return '';
+  var w = pending().length;
+  if (!w) return '<p class="sync ok">\u2713 All your hours have been sent to the department.</p>';
+  return '<div class="sync wait"><span>' + w + (w === 1 ? ' entry is' : ' entries are') + ' waiting to be sent to the department. ' +
+    (sendFails >= 3 && navigator.onLine !== false ? 'Sending is not working right now. Your hours are safe on this phone.'
       : 'This happens by itself when the phone is online.') + '</span><button data-a="syncnow">Send now</button></div>';
 }
-function refreshSync() { if (S.profile && view === 'hours' && !sheet) renderHours(); }
-function queueSync(ms) {
-  if (!SYNC_URL) return;
-  clearTimeout(syncTimer);
-  syncTimer = setTimeout(syncNow, ms == null ? 400 : ms);
+// On the clock page the waiting line shows only when sending is stuck, not for the second it normally takes.
+function clockNotice() { return signinHTML() + (pending().length && (sendFails >= 2 || navigator.onLine === false) ? syncHTML() : ''); }
+function refreshSync() {
+  if (!S.profile || sheet) return;
+  if (view === 'hours') renderHours();
+  else if (view === 'clock' && !S.active && clockNotice() !== lastNotice) renderIdle();
 }
-function applyAck(items, res) {        // returns how many of the things sent the sheet has confirmed
-  var revOf = {}, n = 0, saved = res.saved || [], del = res.deleted || [];
-  items.forEach(function (it) { if (it.op === 'put') revOf[it.id] = it.rev; });
-  saved.forEach(function (id) {
-    if (revOf[id] == null) return;
-    var e = findEntry(id);
-    if (e && (e.sent || 0) < revOf[id]) e.sent = revOf[id];
-    n++;
+function openResend() {
+  openSheet('<h2>Send all my hours again?</h2><p>Use this only if the department asks you to. Every entry on this phone goes to the department once more. Nothing is counted twice.</p>' +
+    '<button class="big primary" data-a="yes">Send everything again</button><button class="link" data-a="close">Cancel</button>', {
+    yes: function () {
+      S.entries.forEach(function (e) { e.sent = 0; });
+      store(); sendFails = 0; closeSheet(); view = 'hours'; render(); queueSend(0);
+    },
+    close: closeSheet
   });
-  S.gone = S.gone.filter(function (g) { if (del.indexOf(g.id) < 0) return true; n++; return false; });
-  if (n) { S.lastSync = Date.now(); store(); }
-  return n;
 }
-function syncNow(leaving) {            // leaving === true: the app is being closed, send without waiting for the answer
-  clearTimeout(syncTimer);
-  if (!SYNC_URL || !S.profile || typeof fetch !== 'function') return;
-  if (leaving !== true && syncBusy) { syncMore = true; return; }
-  var items = syncItems().slice(0, 100);
-  if (!items.length) { if (syncFails) { syncFails = 0; refreshSync(); } return; }
-  var opts = { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, credentials: 'omit', redirect: 'follow',
-    body: JSON.stringify({ app: 'taclock', v: VERSION, device: S.device, items: items }) };
-  var ctl = null, kill = 0;
-  if (leaving === true) opts.keepalive = true;
-  else {
-    syncBusy = true;
-    if (typeof AbortController === 'function') {
-      ctl = new AbortController(); opts.signal = ctl.signal;
-      kill = setTimeout(function () { ctl.abort(); }, 40000);
-    }
-  }
-  fetch(SYNC_URL, opts).then(function (r) {
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    return r.json();
-  }).then(function (res) {
-    if (!res || res.ok !== true) throw new Error('refused');
-    return applyAck(items, res) > 0;
-  }).catch(function () { return false; }).then(function (ok) {
-    clearTimeout(kill);
-    if (leaving === true) return;
-    syncBusy = false;
-    syncFails = ok ? 0 : syncFails + 1;
-    refreshSync();
-    if (ok) { if (syncMore || syncItems().length) queueSync(200); }
-    else queueSync(Math.min(300000, 15000 * Math.pow(2, Math.min(syncFails - 1, 5))));     // 15 s, 30 s, ... 5 min
-    syncMore = false;
-  });
+
+// ---- the one-time sign-in ----
+// The phone cannot prove who its owner is. So, once per phone, the TA submits a Microsoft form that asks for the
+// OHIO sign-in and carries the code of this phone. The department workbook then knows whose hours this phone sends.
+// The app cannot see whether the form was submitted: it takes the TA's word, and the workbook shows the truth.
+function needSignin() { return !!(SIGNIN_URL && S.profile && !S.reg); }
+function signinHTML() {
+  return needSignin() ? '<div class="sync wait"><span>One step is missing: sign in once with your OHIO account, so the department knows these hours are yours.</span>' +
+    '<button data-a="signin">Sign in</button></div>' : '';
+}
+function openSignin(first) {
+  if (!SIGNIN_URL) { if (first) openHelp(); return; }
+  openSheet('<h2>' + (first ? 'One last step' : 'Sign in with your OHIO account') + '</h2>' +
+    '<p>You do this once. It tells the department that the hours from this phone are yours.</p>' +
+    '<ol><li>Tap <b>Sign in</b>. A Microsoft page opens. Sign in with your OHIO account if it asks.</li>' +
+    '<li>On that page, tap <b>Submit</b>.</li><li>Come back to TA Clock.</li></ol>' +
+    '<a class="big primary" data-a="go" target="_blank" rel="noopener" href="' + esc(signinLink(SIGNIN_URL, CONFIG.signin.code, S.device)) + '">Sign in</a>' +
+    '<button class="link" data-a="close">Later</button>', {
+    go: function () {                     // the link opens the page by itself; here the app only notes that it went out
+      S.regOut = { at: Date.now(), first: !!first };
+      store();
+      setTimeout(openSigninAsk, 700);
+    },
+    close: function () { closeSheet(); render(); if (first) openHelp(); }
+  }, { sticky: true });
+}
+function openSigninAsk() {
+  var o = S.regOut;
+  if (!o) return;
+  function done() { S.regOut = null; store(); closeSheet(); render(); }
+  openSheet('<h2>Did you tap Submit?</h2><p>After <b>Submit</b>, the Microsoft page tells you to go back to TA Clock.</p>' +
+    '<button class="big primary" data-a="yes">Yes, I tapped Submit</button>' +
+    '<button class="big second" data-a="again">No, open the page again</button>' +
+    '<button class="link" data-a="close">I will do it later</button>', {
+    yes: function () {
+      S.reg = Date.now(); done();
+      if (o.first) openHelp(); else toast('Done. This phone is linked to your OHIO account.', null, null, 5000, 'ok');
+    },
+    again: function () { S.regOut = null; store(); openSignin(o.first); },
+    close: function () { done(); if (o.first) openHelp(); }
+  }, { sticky: true });
 }
 
 // ---- taps ----
@@ -1371,8 +1373,8 @@ var A = {
   edit: function (el) { openEntry(el.getAttribute('data-id')); },
   period: function (el) { period = el.getAttribute('data-p'); renderReport(); },
   mail: sendMail,
-  syncnow: function () { syncFails = 0; syncNow(); },
-  sendform: function () { if (S.handed) openAsk(); else openSend(); },
+  syncnow: function () { sendAsked = true; sendNow(); },
+  signin: function () { openSignin(false); },
   share: shareFile,
   copy: copyText,
   toastact: function () { var f = toastFn; hideToast(); if (f) f(); },
@@ -1391,7 +1393,7 @@ var A = {
     if (!save()) return;
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
     render();
-    openHelp();
+    if (needSignin()) openSignin(true); else openHelp();
   }
 };
 document.addEventListener('click', function (ev) {
@@ -1416,14 +1418,14 @@ function tick() {
 }
 setInterval(tick, 1000);
 document.addEventListener('visibilitychange', function () {
-  if (document.hidden) { if (syncItems().length) syncNow(true); return; }
+  if (document.hidden) { sendNow(true); return; }
   if (!sheet) render();      // a new day or a new week may have started
   tick();
-  queueSync(0);
-  if (FORM && S.handed && !sheet) openAsk();       // back from the Microsoft page
+  sendFails = 0; queueSend(0);
+  if (S.regOut && S.profile && !sheet) openSigninAsk();       // back from the Microsoft page
 });
-window.addEventListener('pagehide', function () { if (syncItems().length) syncNow(true); });
-window.addEventListener('online', function () { syncFails = 0; queueSync(0); });
+window.addEventListener('pagehide', function () { sendNow(true); });
+window.addEventListener('online', function () { sendFails = 0; queueSend(0); });
 window.addEventListener('pageshow', tick);
 window.addEventListener('storage', function (e) {     // the same app open in two tabs
   if (e.key !== KEY) return;
@@ -1455,15 +1457,15 @@ if (TEST) {
     get state() { return S; },
     set: function (s) { S = s; save(); if (sheet) closeSheet(); render(); },
     render: render, tick: tick, mailUrl: mailUrl, reportText: reportText, config: CONFIG,
-    checkNote: checkNote, ownError: ownError, form: FORM, pending: pending, formLink: formLink, readLine: readLine, syncUrl: SYNC_URL, syncItems: syncItems, syncNow: syncNow, get syncBusy() { return syncBusy; }, get syncFails() { return syncFails; },
+    checkNote: checkNote, ownError: ownError, sendUrl: SEND_URL, signinUrl: SIGNIN_URL, pending: pending, readLine: readLine, sendNow: sendNow, needSignin: needSignin, get sendBusy() { return sendBusy; }, get sendFails() { return sendFails; },
     csv: function () { return buildCSV(S.profile, S.entries, currentRange()); }
   };
 }
 
 render();
 tick();
-queueSync(1000);
-if (FORM && S.handed && S.profile && !sheet) openAsk();     // the app was closed while the Microsoft page was open
+queueSend(1000);
+if (S.regOut && S.profile && !sheet) openSigninAsk();     // the app was closed while the Microsoft page was open
 
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
   window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });

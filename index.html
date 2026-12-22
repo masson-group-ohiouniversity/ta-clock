@@ -279,12 +279,26 @@ function dayStart(ts) { var d = new Date(ts); d.setHours(0, 0, 0, 0); return d.g
 function addDays(ts, n) { var d = new Date(ts); d.setDate(d.getDate() + n); return d.getTime(); }
 // Weeks run Monday to Sunday.
 function weekStart(ts) { var d = new Date(dayStart(ts)); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d.getTime(); }
-// Spring: Jan 1 - May 15. Summer: May 16 - Aug 15. Fall: Aug 16 - Dec 31.
-function termOf(ts) {
+// Semesters, by the same rule as the report workbook (which decides what the chairs see).
+// A semester runs until the day its grades are due; time recorded after that, before classes begin,
+// counts for the coming semester. Semesters without an official date here: spring until May 15,
+// summer until August 20, fall until December 20.
+var TERM_ENDS = { 'Fall 2026': [2026, 12, 16], 'Spring 2027': [2027, 5, 5] };   // day the grades are due
+function termPlain(ts) {
   var d = new Date(ts), y = d.getFullYear(), md = (d.getMonth() + 1) * 100 + d.getDate();
-  if (md <= 515) return { label: 'Spring ' + y, start: new Date(y, 0, 1).getTime(), end: new Date(y, 4, 16).getTime() };
-  if (md <= 815) return { label: 'Summer ' + y, start: new Date(y, 4, 16).getTime(), end: new Date(y, 7, 16).getTime() };
-  return { label: 'Fall ' + y, start: new Date(y, 7, 16).getTime(), end: new Date(y + 1, 0, 1).getTime() };
+  return md <= 515 ? 'Spring ' + y : md <= 820 ? 'Summer ' + y : md <= 1220 ? 'Fall ' + y : 'Spring ' + (y + 1);
+}
+function termLabel(ts) {
+  var lab = termPlain(ts), e = TERM_ENDS[lab], due;
+  if (!e) return lab;
+  due = new Date(e[0], e[1] - 1, e[2]).getTime();
+  return dayStart(ts) > due ? termPlain(addDays(due, 45)) : lab;
+}
+function termOf(ts) {
+  var label = termLabel(ts), a = dayStart(ts), b = a, i;
+  for (i = 0; i < 400 && termLabel(addDays(a, -1)) === label; i++) a = addDays(a, -1);
+  for (i = 0; i < 400 && termLabel(b) === label; i++) b = addDays(b, 1);
+  return { label: label, start: a, end: b };
 }
 function fmtDur(min) {
   var s = Math.max(0, Math.round(min * 60)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), r = s % 60;
@@ -510,7 +524,7 @@ function csvCell(v) {
 // One entry as the texts that go into the file and into the department sheet: the same in both.
 function entryRow(profile, e) {
   var f = findAct(e.key), w = handWhen(e);
-  return { id: e.id, name: profile.name, course: e.course || '', semester: termOf(e.start).label,
+  return { id: e.id, name: profile.name, course: e.course || '', semester: termLabel(e.start),
     week: isoDate(weekStart(e.start)), date: isoDate(e.start), start: hms24(e.start), end: hms24(e.end), min: Math.round(e.min * 10000) / 10000,
     cat: f ? f.cat.label : e.key, act: f ? f.act.label : '', how: e.flag ? flagText(e.flag) : 'timer',
     note: e.flag ? (e.note || '') : '', entered: w ? isoDate(w) + ' ' + hm24(w) : '',
@@ -590,7 +604,7 @@ function fileName(profile, range) {
 // ---------------------------------------------------------------------------
 // The page
 // ---------------------------------------------------------------------------
-var VERSION = '0.8';
+var VERSION = '0.9';
 var TEST = /[?&]test\b/.test(location.search);          // ?test keeps test data apart from real hours
 var KEY = TEST ? 'taclock.test.v1' : 'taclock.v1';
 // Test data never goes to the department: with ?test nothing is sent and the sign-in step is off.

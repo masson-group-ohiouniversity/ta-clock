@@ -235,21 +235,22 @@ var CONFIG = {
   backDays: 7                      // time can be entered or changed by hand only for work of the last 7 days
 };
 
+// Same duty on the same line in both columns: preparation, the teaching itself, grading, office hours, then the occasional ones.
 var CATS = [
   { id: 'lecture', label: 'Lecture', acts: [
-    { id: 'proctoring', label: 'Proctoring' },
+    { id: 'prep', label: 'Course preparation' },
+    { id: 'lecturing', label: 'In-class lecturing' },
     { id: 'grading', label: 'Grading' },
     { id: 'office', label: 'Office hours' },
-    { id: 'lecturing', label: 'In-class lecturing' },
-    { id: 'prep', label: 'Course preparation' }
+    { id: 'proctoring', label: 'Proctoring' }
   ] },
   { id: 'lab', label: 'Lab', acts: [
-    { id: 'grading', label: 'Grading' },
-    { id: 'meeting', label: 'Weekly meeting' },
     { id: 'prep', label: 'Lab preparation' },
     { id: 'labtime', label: 'Lab time' },
+    { id: 'grading', label: 'Grading' },
+    { id: 'office', label: 'Office hours' },
     { id: 'makeup', label: 'Make-up lab time' },
-    { id: 'office', label: 'Office hours' }
+    { id: 'meeting', label: 'Weekly meeting' }
   ] }
 ];
 
@@ -273,6 +274,7 @@ function actLabel(key, sep) {
 }
 function pad2(n) { return (n < 10 ? '0' : '') + n; }
 function floorMin(ts) { return Math.floor(ts / MIN) * MIN; }
+function floorSec(ts) { return Math.floor(ts / 1000) * 1000; }
 function dayStart(ts) { var d = new Date(ts); d.setHours(0, 0, 0, 0); return d.getTime(); }
 function addDays(ts, n) { var d = new Date(ts); d.setDate(d.getDate() + n); return d.getTime(); }
 // Weeks run Monday to Sunday.
@@ -285,11 +287,10 @@ function termOf(ts) {
   return { label: 'Fall ' + y, start: new Date(y, 7, 16).getTime(), end: new Date(y + 1, 0, 1).getTime() };
 }
 function fmtDur(min) {
-  min = Math.max(0, Math.round(min));
-  var h = Math.floor(min / 60), m = min % 60;
-  if (!h) return m + ' min';
-  if (!m) return h + ' h';
-  return h + ' h ' + pad2(m) + ' min';
+  var s = Math.max(0, Math.round(min * 60)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), r = s % 60;
+  if (h) return h + ' h' + (m ? ' ' + pad2(m) + ' min' : '');      // from one hour on the seconds are not shown
+  if (!m) return r ? r + ' s' : '0 min';
+  return m + ' min' + (r ? ' ' + pad2(r) + ' s' : '');
 }
 function fmtDec(min) { return (min / 60).toFixed(2); }
 function fmtTime(ts) {
@@ -302,6 +303,8 @@ function fmtDayY(ts) { return fmtDay(ts) + ', ' + new Date(ts).getFullYear(); }
 function fmtRange(ws, sep) { return fmtMD(ws) + (sep || ' \u2013 ') + fmtMD(addDays(ws, 6)); }
 function isoDate(ts) { var d = new Date(ts); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
 function hm24(ts) { var d = new Date(ts); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
+// The same with the seconds, when there are any: 14:05:50, but 14:05 for a time on the full minute.
+function hms24(ts) { var d = new Date(ts); return hm24(ts) + (d.getSeconds() ? ':' + pad2(d.getSeconds()) : ''); }
 function clock(ms) {
   var s = Math.max(0, Math.floor(ms / 1000));
   return Math.floor(s / 3600) + ':' + pad2(Math.floor(s / 60) % 60) + ':' + pad2(s % 60);
@@ -318,8 +321,8 @@ function uid() {
   return s.slice(0, 8) + '-' + s.slice(8, 12) + '-' + s.slice(12, 16) + '-' + s.slice(16, 20) + '-' + s.slice(20);
 }
 
-// An entry is a whole number of minutes that starts on a whole minute,
-// so every total in the app and in the reports is an exact sum.
+// An entry starts and ends on a whole second. The clock records a session to the second; time typed in by hand is in
+// whole minutes. Its length is kept in minutes (min), with the seconds as the fraction: 90 seconds are 1.5.
 // Time entered by hand (flag) also carries the TA's one-line explanation (note) and the moment it was entered (hand).
 var NOTE_MAX = 120;
 function cleanNote(v) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, NOTE_MAX); }
@@ -327,14 +330,16 @@ function checkNote(v) {
   return cleanNote(v).length >= CONFIG.noteMin ? '' : 'Explain in one line what you did (at least ' + CONFIG.noteMin + ' letters).';
 }
 function makeEntry(key, start, min, flag, now, course, note) {
-  start = floorMin(start);
-  return { id: uid(), course: course || '', key: key, start: start, min: min, end: start + min * MIN, flag: flag || '',
+  start = floorSec(start);
+  return { id: uid(), course: course || '', key: key, start: start, min: min, end: start + Math.round(min * MIN), flag: flag || '',
     note: flag ? cleanNote(note) : '', hand: flag ? now : 0, created: now, rev: 1, sent: 0 };
 }
 function handWhen(e) { return e.flag ? (e.hand || e.changed || e.created) : 0; }
+// A session is recorded to the second, from the tap on START to the tap on STOP, however short it is.
 function closeSession(active, now) {
-  var min = Math.min(CONFIG.maxMin, Math.floor((now - active.start) / MIN));
-  return min >= 1 ? makeEntry(active.key, active.start, min, '', now, active.course) : null;
+  var start = floorSec(active.start);
+  var sec = Math.max(0, Math.min(CONFIG.maxMin * 60, Math.floor((now - start) / 1000)));
+  return makeEntry(active.key, start, sec / 60, '', now, active.course);
 }
 function stepDur(min, d, max) {
   if (d === 'h+') min += 60;
@@ -346,7 +351,7 @@ function stepDur(min, d, max) {
 function overlapWith(entries, s, e, exceptId) {
   for (var i = 0; i < entries.length; i++) {
     var x = entries[i];
-    if (x.id !== exceptId && s < x.end && e > x.start) return x;
+    if (x.id !== exceptId && x.end > x.start && s < x.end && e > x.start) return x;
   }
   return null;
 }
@@ -506,7 +511,7 @@ function csvCell(v) {
 function entryRow(profile, e) {
   var f = findAct(e.key), w = handWhen(e);
   return { id: e.id, name: profile.name, course: e.course || '', semester: termOf(e.start).label,
-    week: isoDate(weekStart(e.start)), date: isoDate(e.start), start: hm24(e.start), end: hm24(e.end), min: e.min,
+    week: isoDate(weekStart(e.start)), date: isoDate(e.start), start: hms24(e.start), end: hms24(e.end), min: Math.round(e.min * 10000) / 10000,
     cat: f ? f.cat.label : e.key, act: f ? f.act.label : '', how: e.flag ? flagText(e.flag) : 'timer',
     note: e.flag ? (e.note || '') : '', entered: w ? isoDate(w) + ' ' + hm24(w) : '',
     recorded: isoDate(e.created) + ' ' + hm24(e.created), changed: e.changed ? isoDate(e.changed) + ' ' + hm24(e.changed) : '' };
@@ -585,7 +590,7 @@ function fileName(profile, range) {
 // ---------------------------------------------------------------------------
 // The page
 // ---------------------------------------------------------------------------
-var VERSION = '0.7';
+var VERSION = '0.8';
 var TEST = /[?&]test\b/.test(location.search);          // ?test keeps test data apart from real hours
 var KEY = TEST ? 'taclock.test.v1' : 'taclock.v1';
 // Test data never goes to the department: with ?test nothing is sent and the sign-in step is off.
@@ -742,7 +747,7 @@ function durHTML() {
     '<div class="stp"><button data-a="step" data-d="m-" aria-label="Five minutes less">&minus;</button><div><b id="d-m">00</b><span>minutes</span></div><button data-a="step" data-d="m+" aria-label="Five minutes more">+</button></div>' +
     '</div>';
 }
-function showDur(min) { $('d-h').textContent = Math.floor(min / 60); $('d-m').textContent = pad2(min % 60); }
+function showDur(min) { $('d-h').textContent = Math.floor(min / 60); $('d-m').textContent = pad2(Math.floor(min % 60)); }
 function runbarHTML() {
   if (!S.active) return '';
   return '<button class="runbar" data-a="goclock"><span class="dot"></span>Clocked in \u00b7 ' + esc(actLabel(S.active.key)) +
@@ -938,22 +943,16 @@ function stopSession() {
   if (!a) return;
   var e = closeSession(a, now);
   S.active = null;
-  if (e) S.entries.push(e);
+  S.entries.push(e);
   save();
   lockUntil = now + 800;
   render();
   try { if (navigator.vibrate) navigator.vibrate([40, 60, 40]); } catch (err) {}
   var undo = function () {
-    if (S.active || !e || !findEntry(e.id)) return;
+    if (S.active || !findEntry(e.id)) return;
     removeEntry(e.id); S.active = a; save(); view = 'clock'; render();
   };
-  if (e) toast('Saved ' + fmtDur(e.min) + ' \u2013 ' + entryLabel(e), 'Undo', undo, 15000, 'ok');
-  else {
-    toast('Less than a minute \u2013 nothing saved.', 'Keep going', function () {
-      if (S.active) return;
-      S.active = a; save(); view = 'clock'; render();
-    }, 9000);
-  }
+  toast('Saved ' + fmtDur(e.min) + ' \u2013 ' + entryLabel(e), 'Undo', undo, 15000, 'ok');
 }
 function openChange() {
   if (!S.active) return;
@@ -999,7 +998,7 @@ function openStill() {
   }, { sticky: true, kind: 'still' });
 }
 function openFix(forced) {
-  var a = S.active, now = Date.now(), start = floorMin(a.start);
+  var a = S.active, now = Date.now(), start = floorSec(a.start);
   var max = Math.min(CONFIG.maxMin, Math.floor((now - start) / MIN));
   var dur = 0;
   function upd() {
@@ -1081,9 +1080,9 @@ function openEntry(id) {
     step: function (el) { if (locked) return; dur = stepDur(dur, el.getAttribute('data-d'), CONFIG.maxMin); upd(); },
     save: function () {
       var r = read(), t = Date.now(), noteEl = $('f-note'), note = noteEl ? cleanNote(noteEl.value) : '';
-      var timeChanged = !e || floorMin(r.start) !== e.start || dur !== e.min;
+      var timeChanged = !e || floorMin(r.start) !== floorMin(e.start) || dur !== e.min;
       var err = !r.course ? 'Choose the course.'
-        : (timeChanged && (locked ? backMsg() : checkBack(r.start, t))) || checkManual(S.entries, S.active, r.key, r.start, dur, t, e ? e.id : null);
+        : (timeChanged && (locked ? backMsg() : checkBack(r.start, t))) || (timeChanged ? checkManual(S.entries, S.active, r.key, r.start, dur, t, e ? e.id : null) : (findAct(r.key) ? '' : 'Choose what you did.'));
       var byHand = !locked && (!e || !!e.flag || timeChanged);     // this entry is, or now becomes, time entered by hand
       if (!err && byHand && checkNote(note)) {
         err = e && !e.flag ? 'You changed the time. Explain why in one line (at least ' + CONFIG.noteMin + ' letters).' : checkNote(note);
@@ -1095,7 +1094,8 @@ function openEntry(id) {
       } else {
         var noteChanged = byHand && note !== (e.note || '');
         if (timeChanged || noteChanged || r.key !== e.key || r.course !== e.course) {
-          e.key = r.key; e.course = r.course; e.start = floorMin(r.start); e.min = dur; e.end = e.start + dur * MIN; e.changed = t;
+          e.key = r.key; e.course = r.course; e.changed = t;
+          if (timeChanged) { e.start = floorMin(r.start); e.min = dur; e.end = e.start + Math.round(dur * MIN); }
           e.rev = (e.rev || 1) + 1;
           if (timeChanged && e.flag !== 'manual') e.flag = 'edited';
           if (byHand) { e.note = note; if (timeChanged || noteChanged || !e.hand) e.hand = t; }

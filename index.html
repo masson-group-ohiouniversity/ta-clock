@@ -47,6 +47,7 @@ nav button.on{color:var(--green)}
 .step{margin:2px 0 10px;font-size:17px;font-weight:700}
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .side{display:flex;flex-direction:column;gap:10px;min-width:0}
+.side .col + .col{margin-top:12px}
 .col{display:grid;gap:8px;align-content:start}
 .col h2{margin:0 0 1px;font-size:13px;letter-spacing:1.4px;text-transform:uppercase;text-align:center;color:#fff;border-radius:9px;padding:6px 4px;font-weight:800}
 .lecture h2{background:var(--lec)}
@@ -67,32 +68,44 @@ nav button.on{color:var(--green)}
 .chips.has .chip:not(.on){opacity:.5}
 .chips.flash .chip{animation:flash .7s}
 @keyframes flash{30%{box-shadow:0 0 0 3px rgba(220,38,38,.55)}}
-.gozone{flex:1;display:flex;align-items:center;justify-content:center;min-height:0}
-.gozone .go{width:150px;height:150px;font-size:30px}
+.gozone{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0}
+.gozone .go{flex:none;width:150px;height:150px;font-size:30px}
 @supports (aspect-ratio:1){.gozone .go{max-width:calc(100% - 22px);height:auto;aspect-ratio:1}}
 .go{width:164px;height:164px;border-radius:50%;border:0;font-size:32px;font-weight:800;letter-spacing:1px;color:#fff;background:#c3c9d3;box-shadow:0 6px 16px rgba(16,24,40,.16);transition:background .15s,transform .08s}
 .go.ready{background:var(--green);box-shadow:0 0 0 9px rgba(21,128,61,.16),0 8px 20px rgba(21,128,61,.35)}
 .go.stop{background:var(--red);box-shadow:0 0 0 7px rgba(255,255,255,.22),0 10px 24px rgba(0,0,0,.35)}
 .go:active{transform:scale(.96)}
-.gohint{margin:12px 0 0;font-size:15.5px;font-weight:600;color:var(--mut);text-align:center;min-height:22px}
-.gohint.ready{color:var(--ink);font-weight:800;font-size:17px}
+.gohint{margin:18px 0 0;width:100%;font-size:15px;line-height:1.25;font-weight:600;color:var(--mut);text-align:center;min-height:38px;overflow-wrap:anywhere}
+.gohint.ready{color:var(--ink);font-weight:800}
+.multi .gohint{min-height:57px}
 .gohint.nudge{color:var(--red);animation:shake .4s}
 @keyframes shake{20%{transform:translateX(-7px)}40%{transform:translateX(7px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
-/* the activity menu on shorter screens: lower buttons, so that everything stays on one screen where it can */
-@media (max-height:900px){.act{min-height:46px}.col{gap:6px}}
-@media (max-height:860px){.act{min-height:44px}.gozone .go{width:140px;height:140px;font-size:28px}}
-@media (max-height:820px){.act{min-height:42px;font-size:15px}.gohint{margin-top:10px}}
-@media (max-height:740px){.act{min-height:40px}.col{gap:5px}.side{gap:8px}.gozone .go{width:128px;height:128px;font-size:26px}}
-@media (max-height:700px){.act{min-height:38px}.gozone .go{width:118px;height:118px;font-size:24px}}
-@media (max-height:670px){.act{min-height:36px}.col{gap:4px}.col h2{padding:4px}.step{margin-bottom:6px;font-size:16px}.gozone .go{width:110px;height:110px;font-size:22px}}
-@media (max-width:340px){.instr h2{font-size:11.5px;letter-spacing:0}}
-/* the same with the row of courses above it */
-@media (max-height:995px){.multi .act{min-height:46px}.multi .col{gap:6px}.multi .chip{min-height:42px}.multi .step{margin-bottom:8px}}
-@media (max-height:960px){.multi .act{min-height:44px}}
-@media (max-height:925px){.multi .act{min-height:42px;font-size:15px}.multi .chips{margin-bottom:10px}.multi .gohint{margin-top:10px}.multi .gozone .go{width:136px;height:136px;font-size:27px}}
-@media (max-height:900px){.multi .act{min-height:40px}.multi .col{gap:5px}.multi .side{gap:8px}.multi .chip{min-height:40px}.multi .gozone .go{width:128px;height:128px;font-size:26px}}
-@media (max-height:870px){.multi .act{min-height:38px}.multi .chip{min-height:38px}.multi .step{margin-bottom:6px;font-size:16px}.multi .gozone .go{width:118px;height:118px;font-size:24px}}
-@media (max-height:830px){.multi .act{min-height:36px}.multi .col{gap:4px}.multi .col h2{padding:4px}.multi .gozone .go{width:110px;height:110px;font-size:22px}}
+/* the activity menu on shorter screens: lower buttons, so that everything stays on one screen.
+   The heights are those of the page: the installed app on an iPhone loses the status bar (47 to 59 px)
+   and its tab bar grows by 34 px, so between about 760 and 900 px some 50 px must stay free. */
+@media (max-height:860px){.act{min-height:48px}.col{gap:6px}}
+@media (max-height:820px){.act{font-size:15px}}
+@media (max-height:805px){.act{min-height:46px}}
+@media (max-height:790px){.act{min-height:44px}.gozone .go{width:140px;height:140px;font-size:28px}}
+@media (max-height:740px){.act{min-height:42px}.gozone .go{width:128px;height:128px;font-size:26px}}
+@media (max-height:705px){.act{min-height:40px}.col{gap:5px}.side{gap:8px}.side .col + .col{margin-top:10px}.gohint{font-size:14.5px;min-height:36px}}
+@media (max-height:680px){.act{min-height:38px}.gozone .go{width:118px;height:118px;font-size:24px}}
+@media (max-height:655px){.col{gap:4px}.col h2{padding:4px}.step{margin-bottom:6px;font-size:16px}.gozone .go{width:110px;height:110px;font-size:22px}}
+@media (max-height:630px){.act{min-height:36px}}
+@media (max-height:610px){.act{min-height:34px}.gozone .go{width:100px;height:100px;font-size:20px}}
+/* the same with the row of courses above it (three lines under START: course, category, activity) */
+@media (max-height:995px){.multi .act{min-height:48px}.multi .col{gap:6px}.multi .chip{min-height:42px}.multi .step{margin-bottom:8px}.multi .gozone .go{width:140px;height:140px;font-size:28px}}
+@media (max-height:890px){.multi .act{min-height:46px}}
+@media (max-height:860px){.multi .act{min-height:42px;font-size:15px}.multi .col{gap:5px}.multi .side{gap:8px}.multi .side .col + .col{margin-top:10px}.multi .gohint{font-size:14.5px;min-height:55px}.multi .chips{margin-bottom:10px}.multi .chip{min-height:40px}.multi .gozone .go{width:118px;height:118px;font-size:24px}}
+@media (max-height:805px){.multi .act{min-height:40px}.multi .col h2{padding:4px}.multi .chip{min-height:38px}.multi .step{margin-bottom:6px;font-size:16px}.multi .gozone .go{width:110px;height:110px;font-size:22px}}
+@media (max-height:775px){.multi .act{min-height:38px}}
+@media (max-height:720px){.multi .act{min-height:36px}.multi .col{gap:4px}.multi .gozone .go{width:100px;height:100px;font-size:20px}}
+@media (max-height:686px){.multi .ask{display:none}}   /* the two questions go: the line under START says the same */
+@media (max-height:628px){.multi .act{min-height:34px}}
+/* narrow phones: "Course preparation" stays on one line */
+@media (max-width:370px){.act,.multi .act{font-size:14.5px;padding-left:4px;padding-right:4px}}
+/* very narrow phones */
+@media (max-width:340px){.act,.multi .act{font-size:13.5px}.instr h2{font-size:11.5px;letter-spacing:0}.gohint,.multi .gohint{font-size:13px}}
 
 /* clock, running */
 #app.running{background:var(--greend)}
@@ -180,13 +193,31 @@ a.big{box-sizing:border-box;text-align:center;text-decoration:none;line-height:3
 
 /* sheets */
 #modal{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(15,23,42,.55);z-index:20;display:flex;align-items:flex-end;justify-content:center}
-#sheet{width:100%;max-width:480px;max-height:92vh;max-height:92dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#fff;border-radius:20px 20px 0 0;padding:20px 18px 18px;padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+#sheet{width:100%;max-width:480px;max-height:96vh;max-height:96dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#fff;border-radius:20px 20px 0 0;padding:20px 18px 18px;padding-bottom:calc(18px + env(safe-area-inset-bottom))}
 #sheet h2{margin:0 0 8px;font-size:21px}
 #sheet p{margin:0 0 14px;font-size:16px}
 #sheet p.err{margin:0 0 10px}
 #sheet .big{margin-top:10px}
 #sheet .cols{margin-bottom:6px}
 #sheet .col h2{margin:0 0 1px;font-size:13px}
+/* the menu in the "Wrong course or activity?" sheet: no START there, lower buttons, Cancel beside Save, so that both stay on the screen */
+#sheet .pick .act{min-height:44px}
+#sheet .pick .col{gap:5px}
+#sheet .pick .side{gap:8px}
+#sheet .pick .side .col + .col{margin-top:8px}
+#sheet .pick .col h2{padding:5px 4px}
+#sheet .pick .chips{margin-bottom:10px}
+#sheet .pick .chip{min-height:40px}
+#sheet .pick .two{margin-top:0}
+@media (max-height:830px){#sheet .pick .act{min-height:42px;font-size:15px}}
+@media (max-height:805px){#sheet .pick .act{min-height:40px}}
+@media (max-height:780px){#sheet .pick .act{min-height:38px}#sheet .pick .chip{min-height:38px}}
+@media (max-height:730px){#sheet .pick .act{min-height:36px}#sheet .pick .col{gap:4px}#sheet .pick .col h2{padding:4px}}
+@media (max-height:700px){#sheet .pick .act{min-height:34px}}
+@media (max-height:660px){#sheet .pick.many > p{display:none}#sheet .pick.many > h2{margin-bottom:10px}}
+@media (max-height:630px){#sheet .pick .act{min-height:32px}#sheet .pick > p{display:none}#sheet .pick > h2{margin-bottom:10px}}
+@media (max-width:370px){#sheet .pick .act{font-size:14.5px;padding-left:4px;padding-right:4px}}
+@media (max-width:340px){#sheet .pick .act{font-size:13.5px}}
 #sheet ol{margin:0 0 14px;padding-left:22px;font-size:16px}
 #sheet li{margin-bottom:8px}
 .fld{display:block;margin:0 0 12px;font-size:14px;font-weight:700;color:#344054}
@@ -627,7 +658,7 @@ function fileName(profile, range) {
 // ---------------------------------------------------------------------------
 // The page
 // ---------------------------------------------------------------------------
-var VERSION = '0.10';
+var VERSION = '0.11';
 var TEST = /[?&]test\b/.test(location.search);          // ?test keeps test data apart from real hours
 var KEY = TEST ? 'taclock.test.v1' : 'taclock.v1';
 // Test data never goes to the department: with ?test nothing is sent and the sign-in step is off.
@@ -821,18 +852,22 @@ function renderSub() {
   var ws = weekStart(Date.now());
   el.textContent = S.profile.name + ' \u00b7 this week ' + fmtDur(totals(inRange(S.entries, ws, addDays(ws, 7))).total);
 }
+function hintLines(m, c, key) {        // the lines under START: what to do, then what is chosen
+  var f = key && findAct(key);
+  if (!(f && c)) return m ? ['Tap your course and', 'activity, then START'] : ['Tap your activity,', 'then START'];
+  return m ? [c, f.cat.label, f.act.label] : [f.cat.label, f.act.label];
+}
+function linesHTML(lines) { return lines.map(esc).join(' <br>'); }   // the space is for screen readers
 function renderIdle() {
   var m = multi();
   if (m && selCourse && courses().indexOf(selCourse) < 0) selCourse = null;
   var c = m ? selCourse : courses()[0];
   var ready = !!(sel && c);
-  var hint = ready ? (m ? c + ' \u00b7 ' : '') + actLabel(sel)
-    : (m ? 'Tap the course and the activity, then START' : 'Tap what you are doing, then START');
   lastNotice = clockNotice();
-  $('main').innerHTML = lastNotice + (m ? '<p class="step">Which course?</p>' + chipsHTML(selCourse, 'pickcourse') : '') +
-    '<p class="step">What are you doing?</p>' +
-    pickerHTML(sel, 'pick', '<div class="gozone"><button id="go" class="go' + (ready ? ' ready' : '') + '" data-a="go">START</button></div>') +
-    '<p id="gohint" class="gohint' + (ready ? ' ready' : '') + '">' + esc(hint) + '</p>';
+  $('main').innerHTML = lastNotice + (m ? '<p class="step ask">Which course?</p>' + chipsHTML(selCourse, 'pickcourse') : '') +
+    '<p class="step ask">What are you doing?</p>' +
+    pickerHTML(sel, 'pick', '<div class="gozone"><button id="go" class="go' + (ready ? ' ready' : '') + '" data-a="go">START</button>' +
+      '<p id="gohint" class="gohint' + (ready ? ' ready' : '') + '">' + linesHTML(hintLines(m, c, ready ? sel : null)) + '</p></div>');
 }
 function renderRunning() {
   var a = S.active, now = Date.now();
@@ -959,7 +994,7 @@ function startSession() {
   var c = multi() ? selCourse : courses()[0];
   if (!c || !sel) {
     var hint = $('gohint'), box = document.querySelector(c ? '#main .cols' : '#main .chips');
-    if (hint) { hint.textContent = c ? 'First tap what you are doing' : 'First tap the course'; hint.className = 'gohint'; void hint.offsetWidth; hint.className = 'gohint nudge'; }
+    if (hint) { hint.innerHTML = linesHTML(c ? ['First tap', 'your activity'] : ['First tap', 'the course']); hint.className = 'gohint'; void hint.offsetWidth; hint.className = 'gohint nudge'; }
     if (box) {
       box.classList.remove('flash'); void box.offsetWidth; box.classList.add('flash');
       if (box.getBoundingClientRect().top < 0) window.scrollTo(0, 0);
@@ -996,9 +1031,9 @@ function openChange() {
   if (!S.active) return;
   var k = S.active.key, c = S.active.course, m = multi();
   function draw() {
-    openSheet('<h2>' + (m ? 'Course and activity' : 'What are you doing?') + '</h2><p>The clock keeps running.</p>' +
+    openSheet('<div class="pick' + (m ? ' many' : '') + '"><h2>' + (m ? 'Course and activity' : 'What are you doing?') + '</h2><p>The clock keeps running.</p>' +
       (m ? chipsHTML(c, 'c') : '') + pickerHTML(k, 'k') +
-      '<button class="big primary" data-a="save">Save</button><button class="link" data-a="close">Cancel</button>', {
+      '<div class="two"><button class="big second" data-a="close">Cancel</button><button class="big primary" data-a="save">Save</button></div></div>', {
       c: function (el) { c = courses()[+el.getAttribute('data-i')]; draw(); },
       k: function (el) { k = el.getAttribute('data-key'); draw(); },
       save: function () { if (S.active) { S.active.key = k; S.active.course = c; save(); } closeSheet(); render(); },

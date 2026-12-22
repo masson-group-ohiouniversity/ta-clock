@@ -1,0 +1,1460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TA Clock</title>
+<meta name="description" content="Clock in and out of teaching-assistant duties.">
+<meta name="theme-color" content="#f4f5f7">
+<meta name="color-scheme" content="light">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="TA Clock">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root{--green:#15803d;--greend:#0f5f2e;--red:#dc2626;--lec:#1d4ed8;--lab:#b45309;--ink:#111827;--mut:#667085;--line:#e3e6eb;--bg:#f4f5f7}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;padding:0}
+body{font:16px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:var(--ink);background:#e9ebef;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none}
+body.noscroll{overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{touch-action:manipulation;cursor:pointer;-webkit-user-select:none;user-select:none}
+button:disabled{opacity:.45;cursor:default}
+
+#app{max-width:480px;margin:0 auto;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;background:var(--bg);padding-top:env(safe-area-inset-top);transition:background .25s}
+header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px 6px}
+.hd{min-width:0;flex:1}
+h1{margin:0;font-size:21px;font-weight:800}
+#sub{margin:1px 0 0;font-size:14px;color:var(--mut);min-height:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.icon{flex:none;width:44px;height:44px;border:0;background:none;border-radius:12px;color:var(--mut);display:flex;align-items:center;justify-content:center}
+main{flex:1 1 auto;display:flex;flex-direction:column;padding:6px 16px 14px}
+nav{position:-webkit-sticky;position:sticky;bottom:0;display:flex;background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav button{flex:1;border:0;background:none;padding:9px 2px 8px;font-size:12.5px;font-weight:700;color:var(--mut);display:flex;flex-direction:column;align-items:center}
+nav button span{margin-top:2px}
+nav button.on{color:var(--green)}
+
+#toast{position:fixed;top:8px;top:calc(env(safe-area-inset-top) + 8px);left:50%;-webkit-transform:translateX(-50%);transform:translateX(-50%);width:calc(100% - 24px);max-width:456px;z-index:30;padding:10px 12px;border-radius:14px;background:#111827;color:#fff;font-size:15px;font-weight:600;display:flex;align-items:center;justify-content:space-between;box-shadow:0 8px 24px rgba(0,0,0,.28)}
+#toast.ok{background:#14532d}
+#app.running #toast.ok{background:#052e16}
+#toast button{flex:none;margin-left:10px;border:0;border-radius:9px;background:#fff;color:#111827;font-weight:800;padding:8px 14px}
+
+/* clock, idle */
+.step{margin:2px 0 10px;font-size:17px;font-weight:700}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.col{display:grid;gap:8px;align-content:start}
+.col h2{margin:0 0 1px;font-size:13px;letter-spacing:1.4px;text-transform:uppercase;text-align:center;color:#fff;border-radius:9px;padding:6px 4px;font-weight:800}
+.lecture h2{background:var(--lec)}
+.lab h2{background:var(--lab)}
+.act{min-height:50px;border-radius:12px;border:2px solid;background:#fff;font-size:15.5px;font-weight:700;padding:5px 8px;line-height:1.15;transition:opacity .15s}
+.lecture .act{border-color:#bcccf7;color:#1e3a8a}
+.lab .act{border-color:#f0cf9f;color:#7c2d12}
+.lecture .act.on{background:var(--lec);border-color:var(--lec);color:#fff}
+.lab .act.on{background:var(--lab);border-color:var(--lab);color:#fff}
+.cols.has .act:not(.on){opacity:.5}
+.cols.flash .act{animation:flash .7s}
+.chips{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px;margin-bottom:12px}
+.chip{min-height:46px;border:2px solid #b7c0cc;border-radius:12px;background:#fff;font-weight:800;font-size:16px;color:#1f2937;padding:4px 8px;line-height:1.15;word-break:break-word;transition:opacity .15s}
+.chip.on{background:#111827;border-color:#111827;color:#fff}
+.chips.has .chip:not(.on){opacity:.5}
+.chips.flash .chip{animation:flash .7s}
+@keyframes flash{30%{box-shadow:0 0 0 3px rgba(220,38,38,.55)}}
+.gozone{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px 0 4px;min-height:200px}
+.go{width:164px;height:164px;border-radius:50%;border:0;font-size:32px;font-weight:800;letter-spacing:1px;color:#fff;background:#c3c9d3;box-shadow:0 6px 16px rgba(16,24,40,.16);transition:background .15s,transform .08s}
+.go.ready{background:var(--green);box-shadow:0 0 0 9px rgba(21,128,61,.16),0 8px 20px rgba(21,128,61,.35)}
+.go.stop{background:var(--red);box-shadow:0 0 0 7px rgba(255,255,255,.22),0 10px 24px rgba(0,0,0,.35)}
+.go:active{transform:scale(.96)}
+.gohint{margin:14px 0 0;font-size:15.5px;font-weight:600;color:var(--mut);text-align:center;min-height:22px}
+.gohint.ready{color:var(--ink);font-weight:800;font-size:17px}
+.gohint.nudge{color:var(--red);animation:shake .4s}
+@keyframes shake{20%{transform:translateX(-7px)}40%{transform:translateX(7px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
+@media (max-height:845px){.act{min-height:46px}.col{gap:6px}.go{width:144px;height:144px;font-size:29px}.gozone{min-height:186px;padding-top:12px}}
+@media (max-height:780px){.act{min-height:42px;font-size:15px}.go{width:124px;height:124px;font-size:25px}.gozone{min-height:164px;padding-top:10px}.gohint{margin-top:10px}}
+@media (max-height:700px){.go{width:112px;height:112px;font-size:23px}.gozone{min-height:148px}}
+@media (max-height:940px){.multi .act{min-height:46px}.multi .col{gap:6px}.multi .go{width:144px;height:144px;font-size:29px}.multi .gozone{min-height:186px;padding-top:12px}.multi .chip{min-height:42px}.multi .step{margin-bottom:8px}}
+@media (max-height:880px){.multi .act{min-height:42px;font-size:15px}.multi .go{width:124px;height:124px;font-size:25px}.multi .gozone{min-height:164px;padding-top:10px}.multi .gohint{margin-top:10px}.multi .chips{margin-bottom:10px}}
+@media (max-height:800px){.multi .act{min-height:38px}.multi .col{gap:5px}.multi .chip{min-height:38px}.multi .go{width:104px;height:104px;font-size:21px}.multi .gozone{min-height:138px;padding-top:8px}.multi .step{margin-bottom:6px;font-size:16px}}
+
+/* clock, running */
+#app.running{background:var(--greend)}
+#app.running h1,#app.running .icon{color:#fff}
+#app.running #sub{color:rgba(255,255,255,.8)}
+.run{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-align:center;padding:10px 0}
+.badge{margin:0;font-size:15px;font-weight:800;letter-spacing:2px;display:flex;align-items:center}
+.dot{width:12px;height:12px;border-radius:50%;background:#4ade80;margin-right:9px;animation:pulse 1.6s infinite}
+@keyframes pulse{50%{opacity:.25}}
+.runcourse{margin:12px 0 0;font-size:18px;font-weight:800;letter-spacing:.6px;opacity:.9}
+.runact{margin:10px 0 0;font-size:25px;font-weight:800}
+.runcourse + .runact{margin-top:2px}
+.run .go{width:164px;height:164px;font-size:32px}
+.timer{margin:6px 0 0;font-size:68px;font-size:min(68px,17vw);font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:1px;line-height:1.05}
+.since{margin:4px 0 28px;font-size:16px;opacity:.85}
+.runlinks{margin-top:28px;display:flex;flex-wrap:wrap;justify-content:center}
+.runlinks button{border:1.5px solid rgba(255,255,255,.45);background:none;color:#fff;border-radius:999px;padding:10px 16px;margin:5px;font-size:15px;font-weight:600}
+.runbar{display:flex;align-items:center;width:100%;border:0;border-radius:12px;background:var(--greend);color:#fff;font-weight:700;font-size:15px;padding:11px 12px;margin-bottom:12px;text-align:left}
+.runbar b{margin-left:auto;padding-left:10px;font-variant-numeric:tabular-nums}
+
+/* shared pieces */
+.big{display:block;width:100%;min-height:54px;border:0;border-radius:14px;font-size:18px;font-weight:800;padding:12px 14px}
+.primary{background:var(--green);color:#fff}
+.second{background:#fff;border:2px solid #cfd5de;color:var(--ink)}
+.dangerbg{background:var(--red);color:#fff}
+.link{display:block;width:100%;border:0;background:none;padding:13px;font-size:16px;font-weight:700;color:var(--mut)}
+a.big{box-sizing:border-box;text-align:center;text-decoration:none;line-height:30px}
+#sheet p.sendwhat{padding:10px 12px;border-radius:12px;background:#f2f4f7;font-weight:700}
+.danger{color:var(--red)}
+.fine{margin:10px 2px 0;font-size:13.5px;color:var(--mut)}
+.warn{margin:12px 0 0;padding:10px 12px;border-radius:12px;background:#fef3c7;color:#78350f;font-size:15px;font-weight:600}
+.empty{margin:26px 8px;text-align:center;color:var(--mut);font-size:16px}
+.err{margin:0 0 10px;color:var(--red);font-weight:700;font-size:15px}
+.err:empty{display:none}
+
+/* my hours */
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.stat{background:#fff;border:1px solid var(--line);border-radius:14px;padding:11px 12px}
+.stat span{display:block;font-size:13px;color:var(--mut);font-weight:700}
+.stat b{display:block;font-size:20px;margin-top:2px}
+.stat em{display:block;font-style:normal;font-size:13.5px;color:var(--mut);margin-top:3px}
+.sync{margin:0 0 12px;font-size:14.5px;font-weight:600}
+.sync.ok{color:#14532d}
+.sync.wait{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:12px;background:#fef3c7;color:#78350f}
+.sync.wait button{flex:none;margin-left:10px;border:0;border-radius:9px;background:#78350f;color:#fff;font-weight:800;font-size:14px;padding:8px 12px}
+.fine.auto{margin:-4px 2px 12px}
+.wk{display:flex;justify-content:space-between;align-items:baseline;margin:18px 2px 7px;font-size:13.5px;font-weight:800;color:var(--mut);text-transform:uppercase;letter-spacing:.6px}
+.wk span{color:var(--ink);text-transform:none;letter-spacing:0;font-size:15px}
+.list{list-style:none;margin:0;padding:0;background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.list li+li{border-top:1px solid var(--line)}
+.row{display:grid;grid-template-columns:1fr auto;gap:2px 10px;width:100%;border:0;background:none;text-align:left;padding:10px 12px}
+.row .a{font-weight:700;font-size:15.5px}
+.row .m{font-weight:800;font-size:15.5px;text-align:right}
+.row .t{font-size:13.5px;color:var(--mut)}
+.row .f{font-size:12px;font-weight:700;color:#92400e;text-align:right}
+.row .n{grid-column:1/-1;font-size:13px;color:#92400e;overflow-wrap:anywhere}
+.fine.stamp{margin:-4px 2px 12px;color:#92400e;font-weight:600}
+.tag{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px}
+.tag.lecture{background:var(--lec)}
+.tag.lab{background:var(--lab)}
+
+/* report */
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.seg button{min-height:46px;border:2px solid #cfd5de;border-radius:12px;background:#fff;font-weight:700;font-size:15px}
+.seg button.on{border-color:var(--green);background:#e8f5ec;color:#14532d}
+.tot{margin-bottom:12px}
+.tot b{font-size:26px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.two .big{font-size:16px}
+.prev{margin-top:14px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:0 12px}
+.prev summary{padding:13px 0;font-weight:700;cursor:pointer}
+.prev pre{margin:0 0 12px;font:12.5px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word}
+
+/* setup */
+.setupbox{padding-top:10px}
+.setupbox h2{margin:0 0 6px;font-size:23px}
+.setupbox p{margin:0 0 16px;font-size:16px}
+.steps{margin:10px 0 14px;padding-left:22px;font-size:17px}
+.steps li{margin-bottom:10px}
+.note{margin-top:14px;font-size:14.5px;color:var(--mut)}
+.addc{display:block;width:100%;min-height:46px;margin:0 0 12px;border:2px dashed #b7c0cc;border-radius:12px;background:none;font-size:15.5px;font-weight:700;color:#344054}
+.fine.rm{margin:0 2px 12px}
+
+/* sheets */
+#modal{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(15,23,42,.55);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+#sheet{width:100%;max-width:480px;max-height:92vh;max-height:92dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#fff;border-radius:20px 20px 0 0;padding:20px 18px 18px;padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+#sheet h2{margin:0 0 8px;font-size:21px}
+#sheet p{margin:0 0 14px;font-size:16px}
+#sheet p.err{margin:0 0 10px}
+#sheet .big{margin-top:10px}
+#sheet .cols{margin-bottom:6px}
+#sheet ol{margin:0 0 14px;padding-left:22px;font-size:16px}
+#sheet li{margin-bottom:8px}
+.fld{display:block;margin:0 0 12px;font-size:14px;font-weight:700;color:#344054}
+.fld input,.fld select{display:block;width:100%;height:50px;margin-top:5px;border:1.5px solid #cfd5de;border-radius:12px;background-color:#fff;padding:0 12px;font-size:17px;font-weight:500;color:var(--ink);-webkit-appearance:none;appearance:none}
+.fld select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9'%3E%3Cpath d='M1 1l6 6 6-6' fill='none' stroke='%23667085' stroke-width='2'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;padding-right:38px}
+.fld input:focus,.fld select:focus{outline:0;border-color:var(--green)}
+.fld input:disabled{background-color:#f2f4f7;color:#667085;-webkit-text-fill-color:#667085;opacity:1}
+.two-f{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.durlabel{margin:0 0 6px!important;font-size:14px!important;font-weight:700;color:#344054}
+.dur{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.stp{display:flex;align-items:center;justify-content:space-between;border:1.5px solid #cfd5de;border-radius:14px;padding:6px}
+.stp button{flex:none;width:46px;height:46px;border-radius:50%;border:0;background:#eef1f5;font-size:26px;font-weight:700;line-height:1;color:var(--ink)}
+.stp div{text-align:center;min-width:0}
+.stp b{display:block;font-size:24px;line-height:1.1;font-variant-numeric:tabular-nums}
+.stp span{display:block;font-size:12px;color:var(--mut);font-weight:700}
+.calc{min-height:22px;font-weight:700;color:#14532d}
+noscript p{padding:24px;font-size:18px}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="hd"><h1>TA Clock</h1><p id="sub"></p></div>
+    <button id="menuBtn" class="icon" data-a="menu" aria-label="Menu and help" hidden>
+      <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    </button>
+  </header>
+  <div id="toast" role="status" hidden></div>
+  <main id="main"></main>
+  <nav id="nav" hidden>
+    <button data-a="nav" data-view="clock"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Clock</span></button>
+    <button data-a="nav" data-view="hours"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg><span>My hours</span></button>
+    <button data-a="nav" data-view="report"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3L10 14M21 3l-7 18-4-7-7-4 18-7z"/></svg><span>Send report</span></button>
+  </nav>
+</div>
+<div id="modal" hidden><div id="sheet" role="dialog" aria-modal="true"></div></div>
+<noscript><p>TA Clock needs JavaScript. Please turn it on in your browser settings.</p></noscript>
+
+<script>
+(function () {
+'use strict';
+
+/*ENGINE-START*/
+// ---------------------------------------------------------------------------
+// Settings. Everything a department may want to change is in this block.
+// ---------------------------------------------------------------------------
+var CONFIG = {
+  syncUrl: '',                     // web address of a Google sheet (see google-sheet/Code.gs); not used at present
+  form: {                          // the Microsoft form through which each entry goes to the department; empty url = not used
+    // address of the form "TA Clock: send this entry", and its three questions as "Get Pre-filled URL" names them
+    url: 'https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=B4Aw83xHcEqIiTRhGBfFWtw_aNoAG_lEjZS0nFoe82NUREVKSThFMVJJMEZFQllLWUcxTFZPQUlYUy4u',
+    entry: 'r8d79604db82d457f8751d291d24bf6b5', course: 'r88dd354d88de4d7da226d951e4e3db61', note: 'reee983967b66430ab65e864f4c8bf767',
+    salt: 'q8Zr2mVx7Lp4'           // goes into the check code of every line; the department workbook holds the same text
+  },
+  reportEmail: '',                 // address the report goes to; empty = the TA types it
+  reportTo: 'the graduate chair',  // how that person is named on the Send report page
+  askAfterMin: 5 * 60,             // ask "still working?" once a session is this long
+  askAgainMin: 2 * 60,             // ...and again this long after a "yes"
+  maxMin: 12 * 60,                 // one session never counts more than this
+  noteMin: 10,                     // time entered by hand needs an explanation at least this long
+  backDays: 7                      // time can be entered or changed by hand only for work of the last 7 days
+};
+
+var CATS = [
+  { id: 'lecture', label: 'Lecture', acts: [
+    { id: 'proctoring', label: 'Proctoring' },
+    { id: 'grading', label: 'Grading' },
+    { id: 'office', label: 'Office hours' },
+    { id: 'lecturing', label: 'In-class lecturing' },
+    { id: 'prep', label: 'Course preparation' }
+  ] },
+  { id: 'lab', label: 'Lab', acts: [
+    { id: 'grading', label: 'Grading' },
+    { id: 'meeting', label: 'Weekly meeting' },
+    { id: 'prep', label: 'Lab preparation' },
+    { id: 'labtime', label: 'Lab time' },
+    { id: 'makeup', label: 'Make-up lab time' },
+    { id: 'office', label: 'Office hours' }
+  ] }
+];
+
+var MIN = 60000;
+var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+var DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+function findAct(key) {
+  var p = String(key).split('/');
+  for (var i = 0; i < CATS.length; i++) {
+    if (CATS[i].id !== p[0]) continue;
+    for (var j = 0; j < CATS[i].acts.length; j++) {
+      if (CATS[i].acts[j].id === p[1]) return { cat: CATS[i], act: CATS[i].acts[j] };
+    }
+  }
+  return null;
+}
+function actLabel(key, sep) {
+  var f = findAct(key);
+  return f ? f.cat.label + (sep || ' \u00b7 ') + f.act.label : String(key);
+}
+function pad2(n) { return (n < 10 ? '0' : '') + n; }
+function floorMin(ts) { return Math.floor(ts / MIN) * MIN; }
+function dayStart(ts) { var d = new Date(ts); d.setHours(0, 0, 0, 0); return d.getTime(); }
+function addDays(ts, n) { var d = new Date(ts); d.setDate(d.getDate() + n); return d.getTime(); }
+// Weeks run Monday to Sunday.
+function weekStart(ts) { var d = new Date(dayStart(ts)); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d.getTime(); }
+// Spring: Jan 1 - May 15. Summer: May 16 - Aug 15. Fall: Aug 16 - Dec 31.
+function termOf(ts) {
+  var d = new Date(ts), y = d.getFullYear(), md = (d.getMonth() + 1) * 100 + d.getDate();
+  if (md <= 515) return { label: 'Spring ' + y, start: new Date(y, 0, 1).getTime(), end: new Date(y, 4, 16).getTime() };
+  if (md <= 815) return { label: 'Summer ' + y, start: new Date(y, 4, 16).getTime(), end: new Date(y, 7, 16).getTime() };
+  return { label: 'Fall ' + y, start: new Date(y, 7, 16).getTime(), end: new Date(y + 1, 0, 1).getTime() };
+}
+function fmtDur(min) {
+  min = Math.max(0, Math.round(min));
+  var h = Math.floor(min / 60), m = min % 60;
+  if (!h) return m + ' min';
+  if (!m) return h + ' h';
+  return h + ' h ' + pad2(m) + ' min';
+}
+function fmtDec(min) { return (min / 60).toFixed(2); }
+function fmtTime(ts) {
+  var d = new Date(ts), h = d.getHours();
+  return ((h + 11) % 12 + 1) + ':' + pad2(d.getMinutes()) + ' ' + (h < 12 ? 'AM' : 'PM');
+}
+function fmtMD(ts) { var d = new Date(ts); return MONTHS[d.getMonth()] + ' ' + d.getDate(); }
+function fmtDay(ts) { return DAYS[new Date(ts).getDay()] + ', ' + fmtMD(ts); }
+function fmtDayY(ts) { return fmtDay(ts) + ', ' + new Date(ts).getFullYear(); }
+function fmtRange(ws, sep) { return fmtMD(ws) + (sep || ' \u2013 ') + fmtMD(addDays(ws, 6)); }
+function isoDate(ts) { var d = new Date(ts); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+function hm24(ts) { var d = new Date(ts); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
+function clock(ms) {
+  var s = Math.max(0, Math.floor(ms / 1000));
+  return Math.floor(s / 3600) + ':' + pad2(Math.floor(s / 60) % 60) + ':' + pad2(s % 60);
+}
+function parseLocal(dateStr, timeStr) {
+  var d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr || ''), t = /^(\d{2}):(\d{2})/.exec(timeStr || '');
+  if (!d || !t) return NaN;
+  return new Date(+d[1], +d[2] - 1, +d[3], +t[1], +t[2], 0, 0).getTime();
+}
+function uid() {
+  try { if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID(); } catch (e) {}
+  var s = '', i;
+  for (i = 0; i < 32; i++) s += Math.floor(Math.random() * 16).toString(16);
+  return s.slice(0, 8) + '-' + s.slice(8, 12) + '-' + s.slice(12, 16) + '-' + s.slice(16, 20) + '-' + s.slice(20);
+}
+
+// An entry is a whole number of minutes that starts on a whole minute,
+// so every total in the app and in the reports is an exact sum.
+// Time entered by hand (flag) also carries the TA's one-line explanation (note) and the moment it was entered (hand).
+var NOTE_MAX = 120;
+function cleanNote(v) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, NOTE_MAX); }
+function checkNote(v) {
+  return cleanNote(v).length >= CONFIG.noteMin ? '' : 'Explain in one line what you did (at least ' + CONFIG.noteMin + ' letters).';
+}
+function makeEntry(key, start, min, flag, now, course, note) {
+  start = floorMin(start);
+  return { id: uid(), course: course || '', key: key, start: start, min: min, end: start + min * MIN, flag: flag || '',
+    note: flag ? cleanNote(note) : '', hand: flag ? now : 0, created: now, rev: 1, sent: 0 };
+}
+function handWhen(e) { return e.flag ? (e.hand || e.changed || e.created) : 0; }
+function closeSession(active, now) {
+  var min = Math.min(CONFIG.maxMin, Math.floor((now - active.start) / MIN));
+  return min >= 1 ? makeEntry(active.key, active.start, min, '', now, active.course) : null;
+}
+function stepDur(min, d, max) {
+  if (d === 'h+') min += 60;
+  else if (d === 'h-') min -= 60;
+  else if (d === 'm+') min = (Math.floor(min / 5) + 1) * 5;
+  else if (d === 'm-') min = (Math.ceil(min / 5) - 1) * 5;
+  return Math.max(0, Math.min(max, min));
+}
+function overlapWith(entries, s, e, exceptId) {
+  for (var i = 0; i < entries.length; i++) {
+    var x = entries[i];
+    if (x.id !== exceptId && s < x.end && e > x.start) return x;
+  }
+  return null;
+}
+// Time can be entered or changed by hand only for work of the last CONFIG.backDays days: with 7, on a Monday
+// the oldest day allowed is the Monday before.
+function oldestDay(now) { return addDays(dayStart(now), -CONFIG.backDays); }
+function tooOld(start, now) { return start < oldestDay(now); }
+function backMsg() { return 'Time can be entered or changed by hand only for the last ' + CONFIG.backDays + ' days.'; }
+function checkBack(start, now) { return isNaN(start) || !tooOld(start, now) ? '' : fmtDay(start) + ' is too long ago. ' + backMsg(); }
+// Returns '' when the hand-typed time is acceptable, otherwise what is wrong.
+function checkManual(entries, active, key, start, min, now, exceptId) {
+  if (!findAct(key)) return 'Choose what you did.';
+  if (isNaN(start)) return 'Choose the day and the start time.';
+  if (!(min >= 1)) return 'Set how long you worked.';
+  if (min > CONFIG.maxMin) return 'One entry cannot be longer than ' + fmtDur(CONFIG.maxMin) + '.';
+  start = floorMin(start);
+  var end = start + min * MIN;
+  if (end > now) return 'This ends in the future. Check the day, the start time and the length.';
+  if (active && end > floorMin(active.start)) return 'The clock is running during that time. Stop the clock first, or choose an earlier time.';
+  var x = overlapWith(entries, start, end, exceptId);
+  if (x) return 'You already have time recorded then: ' + actLabel(x.key) + ', ' + fmtDay(x.start) + ', ' + fmtTime(x.start) + ' \u2013 ' + fmtTime(x.end) + '.';
+  return '';
+}
+function inRange(entries, a, b) {
+  return entries.filter(function (e) { return e.start >= a && e.start < b; });
+}
+function emptyTotals() {
+  var t = { total: 0, n: 0, byHand: 0, byCat: {}, byAct: {} };
+  CATS.forEach(function (c) { t.byCat[c.id] = 0; });
+  return t;
+}
+function addToTotals(t, e) {
+  var c = e.key.split('/')[0];
+  t.total += e.min;
+  t.n++;
+  t.byCat[c] = (t.byCat[c] || 0) + e.min;
+  t.byAct[e.key] = (t.byAct[e.key] || 0) + e.min;
+  if (e.flag) t.byHand++;
+}
+// Totals of a list of entries, overall and for each course.
+function totals(list) {
+  var t = emptyTotals();
+  t.byCourse = {};
+  list.forEach(function (e) {
+    var k = e.course || '';
+    addToTotals(t, e);
+    if (!t.byCourse[k]) t.byCourse[k] = emptyTotals();
+    addToTotals(t.byCourse[k], e);
+  });
+  return t;
+}
+function normCourse(c) { return String(c || '').replace(/\s+/g, ' ').trim().toUpperCase(); }
+// The TA's courses first, in their order, then any other course found in the entries.
+function courseNames(profile, t) {
+  var names = (profile.courses || []).slice(), extra = [];
+  Object.keys(t.byCourse).forEach(function (k) { if (names.indexOf(k) < 0) extra.push(k); });
+  return names.concat(extra.sort());
+}
+// Newest week first, newest entry first inside a week.
+function groupByWeek(list) {
+  var map = {}, out = [];
+  list.forEach(function (e) {
+    var w = weekStart(e.start);
+    if (!map[w]) { map[w] = { start: w, min: 0, entries: [] }; out.push(map[w]); }
+    map[w].min += e.min;
+    map[w].entries.push(e);
+  });
+  out.sort(function (a, b) { return b.start - a.start; });
+  out.forEach(function (w) { w.entries.sort(function (a, b) { return b.start - a.start; }); });
+  return out;
+}
+function periodRange(p, now) {
+  var ws = weekStart(now), t;
+  if (p === 'week') return { a: ws, b: addDays(ws, 7), label: 'Week of ' + fmtRange(ws, ' to ') + ', ' + new Date(ws).getFullYear() };
+  if (p === 'last') { ws = addDays(ws, -7); return { a: ws, b: addDays(ws, 7), label: 'Week of ' + fmtRange(ws, ' to ') + ', ' + new Date(ws).getFullYear() }; }
+  if (p === 'all') return { a: -Infinity, b: Infinity, label: 'All recorded time' };
+  t = termOf(now);
+  return { a: t.start, b: t.end, label: t.label };
+}
+function flagText(flag) {
+  if (flag === 'manual') return 'typed in by hand';
+  if (flag === 'edited') return 'time changed by hand';
+  if (flag === 'fixed') return 'forgot to stop, length entered by hand';
+  return '';
+}
+function flagShort(flag) {
+  if (flag === 'manual') return 'typed in';
+  if (flag === 'edited') return 'changed';
+  if (flag === 'fixed') return 'forgot to stop';
+  return '';
+}
+// For time entered by hand: how, when it was entered (by the clock of the phone), and the explanation.
+function handText(e) {
+  if (!e.flag) return '';
+  var w = handWhen(e);
+  return flagText(e.flag) + ', entered ' + fmtDayY(w) + ', ' + fmtTime(w) + ': ' + (e.note ? '"' + e.note + '"' : 'no explanation');
+}
+// Plain-text report. Kept to plain ASCII so that every email app shows it the same way.
+function breakdownLines(L, t) {
+  CATS.forEach(function (c) {
+    L.push(c.label.toUpperCase() + ': ' + (t.byCat[c.id] ? fmtDur(t.byCat[c.id]) : 'none'));
+    c.acts.forEach(function (a) {
+      var m = t.byAct[c.id + '/' + a.id];
+      if (m) L.push('- ' + a.label + ': ' + fmtDur(m));
+    });
+  });
+}
+function buildReport(profile, entries, range, now, withList) {
+  var list = inRange(entries, range.a, range.b).sort(function (a, b) { return a.start - b.start; });
+  var t = totals(list), names = courseNames(profile, t), many = names.length > 1, L = [];
+  L.push('TA HOURS REPORT');
+  L.push('Name: ' + profile.name);
+  L.push((many ? 'Courses: ' : 'Course: ') + names.map(function (n) { return n || '(no course)'; }).join(', '));
+  L.push('Period: ' + range.label);
+  L.push('Created: ' + fmtDayY(now) + ', ' + fmtTime(now));
+  L.push('');
+  L.push('TOTAL: ' + fmtDur(t.total) + ' (' + fmtDec(t.total) + ' h), ' + t.n + (t.n === 1 ? ' entry' : ' entries'));
+  if (!many) {
+    L.push('');
+    breakdownLines(L, t);
+  } else {
+    names.forEach(function (n) {
+      var tc = t.byCourse[n];
+      L.push('');
+      L.push((n || '(no course)') + ': ' + (tc ? fmtDur(tc.total) + ' (' + fmtDec(tc.total) + ' h)' : 'none'));
+      if (tc) breakdownLines(L, tc);
+    });
+  }
+  var weeks = groupByWeek(list).reverse();
+  if (weeks.length) {
+    L.push('');
+    L.push('WEEK BY WEEK (Monday to Sunday)');
+    weeks.forEach(function (w) {
+      L.push('- ' + fmtRange(w.start, ' to ') + ', ' + new Date(w.start).getFullYear() + ': ' + fmtDur(w.min));
+    });
+  }
+  if (t.byHand) {
+    L.push('');
+    L.push('Entries typed in or changed by hand: ' + t.byHand + ' of ' + t.n + (withList ? ' (marked * below)' : ''));
+  }
+  if (withList && list.length) {
+    L.push('');
+    L.push('ALL ENTRIES');
+    list.forEach(function (e) {
+      L.push(fmtDayY(e.start) + ', ' + fmtTime(e.start) + ' - ' + fmtTime(e.end) + ', ' + fmtDur(e.min) + ', ' +
+        (many ? (e.course || '(no course)') + ', ' : '') + actLabel(e.key, ' / ') + (e.flag ? ' * ' + handText(e) : ''));
+    });
+  }
+  return L.join('\n');
+}
+function csvCell(v) {
+  v = String(v);
+  if (/^[=+\-@\t\r]/.test(v)) v = "'" + v;            // never let a spreadsheet read a cell as a formula
+  return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+}
+// One entry as the texts that go into the file and into the department sheet: the same in both.
+function entryRow(profile, e) {
+  var f = findAct(e.key), w = handWhen(e);
+  return { id: e.id, name: profile.name, course: e.course || '', semester: termOf(e.start).label,
+    week: isoDate(weekStart(e.start)), date: isoDate(e.start), start: hm24(e.start), end: hm24(e.end), min: e.min,
+    cat: f ? f.cat.label : e.key, act: f ? f.act.label : '', how: e.flag ? flagText(e.flag) : 'timer',
+    note: e.flag ? (e.note || '') : '', entered: w ? isoDate(w) + ' ' + hm24(w) : '',
+    recorded: isoDate(e.created) + ' ' + hm24(e.created), changed: e.changed ? isoDate(e.changed) + ' ' + hm24(e.changed) : '' };
+}
+// ---- one entry as one line of plain characters, for the department's form ----
+// The last field is a check code. The department workbook calculates it again, so a line that somebody
+// changed in the form before sending it is marked there. Fields: version, entry id, version of the entry,
+// P (an entry) or D (a deleted entry), semester, Monday of the week, day, start, end, minutes, category,
+// activity, how recorded, entered by hand on, recorded on, changed on, check code.
+var LINE_V = 'TA1', LINE_FIELDS = 16, CODE_B = 131, CODE_P = 999983;
+function ascii(v) { return String(v == null ? '' : v).replace(/\|/g, '/').replace(/[^\x20-\x7e]/g, '?'); }
+function checkCode(text) {
+  var h = 7, i;
+  for (i = 0; i < text.length; i++) h = (h * CODE_B + text.charCodeAt(i)) % CODE_P;
+  return h;
+}
+function sealLine(fields) {
+  var body = fields.map(ascii).join('|');
+  return body + '|' + checkCode(body + '|' + CONFIG.form.salt);
+}
+function entryLine(profile, e) {
+  var r = entryRow(profile, e);
+  return sealLine([LINE_V, r.id, e.rev || 1, 'P', r.semester, r.week, r.date, r.start, r.end, r.min, r.cat, r.act, r.how, r.entered, r.recorded, r.changed]);
+}
+function goneLine(id) { return sealLine([LINE_V, id, 0, 'D', '', '', '', '', '', '', '', '', '', '', '', '']); }
+// Reads a line back: its fields if the check code fits, otherwise null.
+function readLine(line) {
+  line = String(line);
+  var k = line.lastIndexOf('|'), body = line.slice(0, k), f = body.split('|');
+  if (k < 0 || f.length !== LINE_FIELDS || f[0] !== LINE_V) return null;
+  if (String(checkCode(body + '|' + CONFIG.form.salt)) !== line.slice(k + 1)) return null;
+  return { id: f[1], rev: +f[2], op: f[3], semester: f[4], week: f[5], date: f[6], start: f[7], end: f[8], min: +f[9],
+    cat: f[10], act: f[11], how: f[12], entered: f[13], recorded: f[14], changed: f[15] };
+}
+// What still has to go to the department: every entry not sent in its present version, oldest first, then the deletions.
+function pendingItems(profile, entries, gone) {
+  var items = [];
+  entries.slice().sort(function (a, b) { return a.start - b.start; }).forEach(function (e) {
+    if ((e.sent || 0) === (e.rev || 1)) return;
+    items.push({ kind: 'put', id: e.id, rev: e.rev || 1, line: entryLine(profile, e), course: e.course || '', note: e.flag ? (e.note || '') : '' });
+  });
+  (gone || []).forEach(function (g) { items.push({ kind: 'del', id: g.id, rev: 0, line: goneLine(g.id), course: '', note: '' }); });
+  return items;
+}
+// The address that opens the form with one of these filled in.
+function formLink(item) {
+  var f = CONFIG.form;
+  function q(name, v) { return name && v !== '' ? '&' + name + '=' + encodeURIComponent(String(v)) : ''; }
+  return f.url + (f.url.indexOf('?') < 0 ? '?' : '') + q(f.entry, item.line) + q(f.course, item.course) + q(f.note, item.note);
+}
+function buildCSV(profile, entries, range) {
+  var list = inRange(entries, range.a, range.b).sort(function (a, b) { return a.start - b.start; });
+  var rows = [['Name', 'Course', 'Semester', 'Week starting (Monday)', 'Date', 'Start', 'End', 'Minutes', 'Hours',
+    'Category', 'Activity', 'How recorded', 'Explanation', 'Entered by hand on', 'Recorded on', 'Changed on', 'Entry ID']];
+  list.forEach(function (e) {
+    var r = entryRow(profile, e);
+    rows.push([r.name, r.course, r.semester, r.week, r.date, r.start, r.end, r.min, fmtDec(r.min), r.cat, r.act,
+      r.how, r.note, r.entered, r.recorded, r.changed, r.id]);
+  });
+  return rows.map(function (r) { return r.map(csvCell).join(','); }).join('\r\n') + '\r\n';
+}
+function fileName(profile, range) {
+  return ('TA-hours_' + profile.name + '_' + range.label).replace(/[^A-Za-z0-9_]+/g, '-').replace(/^-+|-+$/g, '') + '.csv';
+}
+/*ENGINE-END*/
+
+// ---------------------------------------------------------------------------
+// The page
+// ---------------------------------------------------------------------------
+var VERSION = '0.5';
+var TEST = /[?&]test\b/.test(location.search);          // ?test keeps test data apart from real hours
+var KEY = TEST ? 'taclock.test.v1' : 'taclock.v1';
+var SYNC_URL = CONFIG.syncUrl;                           // test data never goes to the real sheet:
+if (TEST) { SYNC_URL = (/[?&]sync=([^&#]+)/.exec(location.search) || [])[1]; SYNC_URL = SYNC_URL ? decodeURIComponent(SYNC_URL) : ''; }
+// The Microsoft form. Test data does not go to the real one: with ?test the form is off, ?test&form=<address> names
+// another page to open instead, and only ?test&form=live uses the real form (for a trial with made-up entries).
+if (TEST) {
+  var tf = (/[?&]form=([^&#]+)/.exec(location.search) || [])[1];
+  if (tf !== 'live') CONFIG.form = { url: tf ? decodeURIComponent(tf) : '', entry: 'rE', course: 'rC', note: 'rN', salt: CONFIG.form.salt };
+}
+var FORM = !!(CONFIG.form.url && CONFIG.form.entry);
+var $ = function (id) { return document.getElementById(id); };
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+
+// ---- storage: everything is written to the phone at every change ----
+var storageOK = true;
+try { localStorage.setItem(KEY + '.probe', '1'); localStorage.removeItem(KEY + '.probe'); } catch (e) { storageOK = false; }
+
+function blankState() { return { v: 1, device: uid(), profile: null, active: null, entries: [], gone: [] }; }
+function loadState() {
+  var raw = null, o;
+  try { raw = localStorage.getItem(KEY); } catch (e) { return blankState(); }
+  if (!raw) return blankState();
+  try {
+    o = JSON.parse(raw);
+    if (o && o.v === 1 && Array.isArray(o.entries)) {
+      if (o.profile && !(Array.isArray(o.profile.courses) && o.profile.courses.length)) o.profile = null;   // asks again
+      if (!Array.isArray(o.gone)) o.gone = [];
+      o.entries.forEach(function (e) { if (!e.rev) e.rev = 1; if (!e.sent) e.sent = 0; });
+      return o;
+    }
+  } catch (e) {}
+  try { localStorage.setItem(KEY + '.unreadable.' + Date.now(), raw); } catch (e) {}   // never throw data away
+  return blankState();
+}
+function store() {
+  try { localStorage.setItem(KEY, JSON.stringify(S)); return true; }
+  catch (e) { toast('This phone could not save. Free some space, then try again.', null, null, 9000); return false; }
+}
+function save() { var ok = store(); queueSync(); return ok; }      // saved on the phone first, then sent
+
+var S = loadState();
+var view = 'clock';          // clock | hours | report
+var sel = null;              // activity picked on the clock page
+var selCourse = null;        // course picked on the clock page (asked only when the TA has several)
+var period = 'term';         // report period
+var lockUntil = 0;           // ignores a second tap right after START or STOP
+var sheet = null;            // open bottom sheet
+var toastTimer = 0, toastFn = null;
+var draft = { name: '', courses: [''] };
+var skipInstall = false, deferredPrompt = null;
+
+var ua = navigator.userAgent || '';
+var standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+var isAndroid = /Android/.test(ua);
+var isIOS = !isAndroid && (/iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+
+// ---- small helpers ----
+function findEntry(id) {
+  for (var i = 0; i < S.entries.length; i++) if (S.entries[i].id === id) return S.entries[i];
+  return null;
+}
+function removeEntry(id) {
+  var e = findEntry(id);
+  var told = (e && (e.sent || 0) > 0) || syncBusy || (S.handed && S.handed.id === id);
+  if (e && (SYNC_URL || FORM) && told) S.gone.push({ id: id });     // the department has to drop it too
+  S.entries = S.entries.filter(function (x) { return x.id !== id; });
+}
+function courses() { return (S.profile && S.profile.courses) || []; }
+function multi() { return courses().length > 1; }           // the TA has to say which course
+function showCourses() {                                    // course names are worth showing
+  var c0 = courses()[0], i;
+  if (multi()) return true;
+  for (i = 0; i < S.entries.length; i++) if (S.entries[i].course !== c0) return true;
+  return !!(S.active && S.active.course !== c0);
+}
+function entryLabel(e) { return (showCourses() && e.course ? e.course + ', ' : '') + actLabel(e.key); }
+function chipsHTML(selected, action) {
+  var h = '<div class="chips' + (selected ? ' has' : '') + '">';
+  courses().forEach(function (c, i) {
+    h += '<button class="chip' + (selected === c ? ' on' : '') + '" data-a="' + action + '" data-i="' + i +
+      '" aria-pressed="' + (selected === c) + '">' + esc(c) + '</button>';
+  });
+  return h + '</div>';
+}
+function showGo() {          // on a small screen, brings START into view once everything is chosen
+  var g = $('go'), r;
+  if (!g || !/\bready\b/.test(g.className) || !g.getBoundingClientRect) return;
+  r = g.getBoundingClientRect();
+  if (r.bottom > window.innerHeight - $('nav').offsetHeight - 30) {
+    try { g.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { g.scrollIntoView(false); }
+  }
+}
+function whenText(ts, ref) {      // time alone when it is the same day as ref, otherwise day + time
+  return dayStart(ts) === dayStart(ref) ? fmtTime(ts) : fmtDay(ts) + ', ' + fmtTime(ts);
+}
+function toast(text, btn, fn, ms, cls) {
+  clearTimeout(toastTimer);
+  var el = $('toast');
+  el.className = cls || '';
+  el.innerHTML = '<span>' + esc(text) + '</span>' + (btn ? '<button data-a="toastact">' + esc(btn) + '</button>' : '');
+  el.hidden = false;
+  toastFn = fn || null;
+  toastTimer = setTimeout(hideToast, ms || 5000);
+}
+function hideToast() { clearTimeout(toastTimer); $('toast').hidden = true; toastFn = null; }
+function openSheet(html, actions, opts) {
+  hideToast();
+  sheet = { actions: actions || {}, sticky: !!(opts && opts.sticky), kind: (opts && opts.kind) || '' };
+  $('sheet').innerHTML = html;
+  $('modal').hidden = false;
+  $('sheet').scrollTop = 0;
+  document.body.classList.add('noscroll');
+}
+function closeSheet() {
+  sheet = null;
+  $('modal').hidden = true;
+  $('sheet').innerHTML = '';
+  document.body.classList.remove('noscroll');
+}
+function pickerHTML(selected, action) {
+  var h = '<div class="cols' + (selected ? ' has' : '') + '">';
+  CATS.forEach(function (c) {
+    h += '<div class="col ' + c.id + '"><h2>' + c.label + '</h2>';
+    c.acts.forEach(function (a) {
+      var k = c.id + '/' + a.id;
+      h += '<button class="act' + (selected === k ? ' on' : '') + '" data-a="' + action + '" data-key="' + k +
+        '" aria-pressed="' + (selected === k) + '">' + a.label + '</button>';
+    });
+    h += '</div>';
+  });
+  return h + '</div>';
+}
+function noteHTML(value, label, off) {      // the one-line explanation asked for whenever time is entered by hand
+  return '<label class="fld">' + label + '<input id="f-note" type="text" maxlength="' + NOTE_MAX + '" autocomplete="off" ' +
+    'enterkeyhint="done" placeholder="Example: graded quiz 3 for section 102" value="' + esc(value || '') + '"' + (off ? ' disabled' : '') + '></label>';
+}
+function handFine() {
+  return 'Time entered by hand is marked for ' + esc(CONFIG.reportTo) + ', with your explanation and the day and time you entered it.';
+}
+function durHTML() {
+  return '<div class="dur">' +
+    '<div class="stp"><button data-a="step" data-d="h-" aria-label="One hour less">&minus;</button><div><b id="d-h">0</b><span>hours</span></div><button data-a="step" data-d="h+" aria-label="One hour more">+</button></div>' +
+    '<div class="stp"><button data-a="step" data-d="m-" aria-label="Five minutes less">&minus;</button><div><b id="d-m">00</b><span>minutes</span></div><button data-a="step" data-d="m+" aria-label="Five minutes more">+</button></div>' +
+    '</div>';
+}
+function showDur(min) { $('d-h').textContent = Math.floor(min / 60); $('d-m').textContent = pad2(min % 60); }
+function runbarHTML() {
+  if (!S.active) return '';
+  return '<button class="runbar" data-a="goclock"><span class="dot"></span>Clocked in \u00b7 ' + esc(actLabel(S.active.key)) +
+    '<b id="timer2">' + clock(Date.now() - S.active.start) + '</b></button>';
+}
+
+// ---- rendering ----
+function render() {
+  var running = !!S.active && !!S.profile;
+  var onClock = running && view === 'clock';
+  $('app').className = (onClock ? 'running' : '') + (S.profile && multi() ? ' multi' : '');
+  var tc = document.querySelector('meta[name=theme-color]');
+  if (tc) tc.setAttribute('content', onClock ? '#0f5f2e' : '#f4f5f7');
+  $('nav').hidden = !S.profile || !storageOK;
+  $('menuBtn').hidden = !S.profile || !storageOK;
+  renderSub();
+  if (!storageOK) {
+    $('main').innerHTML = '<div class="setupbox"><h2>TA Clock cannot save here</h2><p>This browser window does not let TA Clock keep your hours. ' +
+      'Private browsing is probably on.</p><p>Open this page in a normal Safari or Chrome window.</p></div>';
+    return;
+  }
+  if (!S.profile) { renderSetup(); return; }
+  var b = $('nav').querySelectorAll('button'), i;
+  for (i = 0; i < b.length; i++) b[i].className = b[i].getAttribute('data-view') === view ? 'on' : '';
+  if (view === 'hours') renderHours();
+  else if (view === 'report') renderReport();
+  else if (running) renderRunning();
+  else renderIdle();
+}
+function renderSub() {
+  var el = $('sub');
+  if (!S.profile) { el.textContent = ''; return; }
+  var ws = weekStart(Date.now());
+  el.textContent = S.profile.name + ' \u00b7 this week ' + fmtDur(totals(inRange(S.entries, ws, addDays(ws, 7))).total);
+}
+function renderIdle() {
+  var m = multi();
+  if (m && selCourse && courses().indexOf(selCourse) < 0) selCourse = null;
+  var c = m ? selCourse : courses()[0];
+  var ready = !!(sel && c);
+  var hint = ready ? (m ? c + ' \u00b7 ' : '') + actLabel(sel)
+    : (m ? 'Tap the course and the activity, then START' : 'Tap what you are doing, then START');
+  $('main').innerHTML = (FORM && pending().length ? syncHTML() : '') + (m ? '<p class="step">Which course?</p>' + chipsHTML(selCourse, 'pickcourse') : '') +
+    '<p class="step">What are you doing?</p>' + pickerHTML(sel, 'pick') +
+    '<div class="gozone"><button id="go" class="go' + (ready ? ' ready' : '') + '" data-a="go">START</button>' +
+    '<p id="gohint" class="gohint' + (ready ? ' ready' : '') + '">' + esc(hint) + '</p></div>';
+}
+function renderRunning() {
+  var a = S.active, now = Date.now();
+  $('main').innerHTML = '<div class="run"><p class="badge"><span class="dot"></span>CLOCKED IN</p>' +
+    (showCourses() && a.course ? '<p class="runcourse">' + esc(a.course) + '</p>' : '') +
+    '<p class="runact">' + esc(actLabel(a.key)) + '</p>' +
+    '<p class="timer" id="timer">' + clock(now - a.start) + '</p>' +
+    '<p class="since">since ' + whenText(a.start, now) + '</p>' +
+    '<button id="go" class="go stop" data-a="go">STOP</button>' +
+    '<div class="runlinks"><button data-a="change">' + (multi() ? 'Wrong course or activity?' : 'Wrong activity?') +
+    '</button><button data-a="discard">Started by mistake?</button></div></div>';
+}
+var MAXCOURSES = 6;
+function profileFields(name, list, editing) {
+  var h = '<label class="fld">Your full name<input id="p-name" type="text" autocomplete="name" autocapitalize="words" maxlength="60" value="' + esc(name || '') + '"></label>';
+  list.forEach(function (c, i) {
+    h += '<label class="fld">' + (list.length > 1 ? 'Course ' + (i + 1) : 'Course you TA for') +
+      '<input class="p-course" type="text" autocomplete="off" autocapitalize="characters" maxlength="40"' +
+      (i === 0 ? ' placeholder="for example CHEM 1510"' : '') + ' value="' + esc(c || '') + '"></label>';
+  });
+  if (list.length < MAXCOURSES) h += '<button class="addc" data-a="addcourse">+ I TA for another course</button>';
+  if (editing && list.length > 1) h += '<p class="fine rm">To remove a course, empty its box.</p>';
+  return h;
+}
+function fieldValues(root) {
+  var out = { name: root.querySelector('#p-name').value, courses: [] }, f = root.querySelectorAll('.p-course'), i;
+  for (i = 0; i < f.length; i++) out.courses.push(f[i].value);
+  return out;
+}
+function checkProfile(v) {
+  var n = v.name.replace(/\s+/g, ' ').trim(), seen = {}, list = [], bad = false;
+  v.courses.forEach(function (c) {
+    c = normCourse(c);
+    if (c.length === 1) bad = true;
+    if (c && !seen[c]) { seen[c] = 1; list.push(c); }
+  });
+  if (n.length < 2) return { err: 'Type your full name.' };
+  if (!list.length || bad) return { err: 'Type the course you TA for (for example CHEM 1510).' };
+  return { name: n, courses: list };
+}
+function focusLastCourse(root) {
+  var f = root.querySelectorAll('.p-course');
+  if (f.length) try { f[f.length - 1].focus(); } catch (e) {}
+}
+function renderSetup() {
+  var h = '<div class="setupbox">';
+  if (isIOS && !standalone && !skipInstall) {
+    h += '<h2>First, put TA Clock on your home screen</h2>' +
+      '<ol class="steps"><li>Tap the <b>Share</b> button of Safari (the square with an arrow).</li>' +
+      '<li>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</li>' +
+      '<li>Close Safari and open <b>TA Clock</b> from your home screen.</li></ol>' +
+      '<p class="fine">No Share button? Open this page in Safari first.</p>' +
+      '<button class="link" data-a="skipinstall">Use it in the browser instead</button>';
+  } else {
+    h += '<h2>Welcome</h2><p>Two questions, asked only once.</p>' + profileFields(draft.name, draft.courses, false) +
+      '<p class="err" id="p-err"></p><button class="big primary" data-a="saveprofile">Start using TA Clock</button>';
+    if (!standalone && deferredPrompt) h += '<p class="note"><button class="big second" data-a="install">Install TA Clock on this phone</button></p>';
+    else if (!standalone && isAndroid) h += '<p class="note">Tip: tap the browser menu (three dots), then <b>Add to Home screen</b>, to open TA Clock like any other app.</p>';
+  }
+  $('main').innerHTML = h + '</div>';
+  var box = $('main').querySelector('.setupbox');
+  if ($('p-name')) box.addEventListener('input', function () { draft = fieldValues(box); $('p-err').textContent = ''; });
+}
+function renderHours() {
+  var now = Date.now(), ws = weekStart(now), term = termOf(now);
+  var wk = totals(inRange(S.entries, ws, addDays(ws, 7))).total;
+  var tm = totals(inRange(S.entries, term.start, term.end)).total;
+  var h = runbarHTML() +
+    '<div class="stats"><div class="stat"><span>This week</span><b>' + fmtDur(wk) + '</b></div>' +
+    '<div class="stat"><span>' + term.label + '</span><b>' + fmtDur(tm) + '</b></div></div>' +
+    syncHTML() + '<button class="big second" data-a="add">+ Add time I forgot to clock</button>';
+  var weeks = groupByWeek(S.entries), sc = showCourses();
+  if (!weeks.length) h += '<p class="empty">Nothing recorded yet.<br>Go to <b>Clock</b>, tap what you are doing, then START.</p>';
+  weeks.forEach(function (w) {
+    h += '<h3 class="wk">' + fmtRange(w.start) + '<span>' + fmtDur(w.min) + '</span></h3><ul class="list">';
+    w.entries.forEach(function (e) {
+      h += '<li><button class="row" data-a="edit" data-id="' + esc(e.id) + '">' +
+        '<span class="a"><i class="tag ' + esc(e.key.split('/')[0]) + '"></i>' + esc(actLabel(e.key)) + '</span>' +
+        '<span class="m">' + fmtDur(e.min) + '</span>' +
+        '<span class="t">' + fmtDay(e.start) + ' \u00b7 ' + fmtTime(e.start) + ' \u2013 ' + fmtTime(e.end) +
+        (sc && e.course ? ' \u00b7 ' + esc(e.course) : '') + '</span>' +
+        '<span class="f">' + flagShort(e.flag) + '</span>' +
+        (e.flag ? '<span class="n">' + (e.note ? '\u201c' + esc(e.note) + '\u201d' : 'No explanation') + ' \u00b7 entered ' +
+          fmtDay(handWhen(e)) + ', ' + fmtTime(handWhen(e)) + '</span>' : '') + '</button></li>';
+    });
+    h += '</ul>';
+  });
+  if (weeks.length) h += '<p class="fine">Tap an entry to correct it.</p>';
+  $('main').innerHTML = h;
+}
+function renderReport() {
+  var now = Date.now(), r = periodRange(period, now), t = totals(inRange(S.entries, r.a, r.b));
+  var P = [['term', termOf(now).label], ['week', 'This week'], ['last', 'Last week'], ['all', 'Everything']];
+  var h = runbarHTML() + '<p class="step">Send your hours to ' + esc(CONFIG.reportTo) + '</p>' +
+    (SYNC_URL ? '<p class="fine auto">Your hours already go to the department by themselves. Use this page only when you are asked for a report.</p>' : '') +
+    (FORM ? '<p class="fine auto">The department gets each entry when you send it after STOP. Use this page only when you are asked for a report.</p>' : '') +
+    '<div class="seg">';
+  P.forEach(function (p) {
+    h += '<button data-a="period" data-p="' + p[0] + '" class="' + (period === p[0] ? 'on' : '') + '" aria-pressed="' + (period === p[0]) + '">' + p[1] + '</button>';
+  });
+  h += '</div><div class="stat tot"><span>' + esc(r.label) + '</span><b>' + fmtDur(t.total) + '</b>' +
+    '<em>' + t.n + (t.n === 1 ? ' entry' : ' entries') + ' \u00b7 Lecture ' + fmtDur(t.byCat.lecture) + ' \u00b7 Lab ' + fmtDur(t.byCat.lab) + '</em>';
+  var names = courseNames(S.profile, t);
+  if (names.length > 1) names.forEach(function (nm) {
+    h += '<em>' + esc(nm || 'No course') + ': ' + fmtDur(t.byCourse[nm] ? t.byCourse[nm].total : 0) + '</em>';
+  });
+  h += '</div>';
+  if (!t.n) h += '<p class="empty">Nothing recorded for this period.</p>';
+  else {
+    h += '<button class="big primary" data-a="mail">Send report by email</button><p class="fine">' +
+      (CONFIG.reportEmail ? 'Your email app opens with the report addressed to ' + esc(CONFIG.reportEmail) + '. Just tap Send.'
+        : 'Your email app opens with the report already written. Add the address and tap Send.') + '</p>';
+    if (S.active) h += '<p class="warn">The clock is running. Tap STOP first if that time should be in the report.</p>';
+    h += '<div class="two"><button class="big second" data-a="share">Share as a file</button><button class="big second" data-a="copy">Copy the text</button></div>' +
+      '<details class="prev"><summary>See the report</summary><pre>' + esc(buildReport(S.profile, S.entries, r, now, true)) + '</pre></details>';
+  }
+  $('main').innerHTML = h;
+}
+
+// ---- clock in, clock out ----
+function startSession() {
+  if (S.active) return;
+  var c = multi() ? selCourse : courses()[0];
+  if (!c || !sel) {
+    var hint = $('gohint'), box = document.querySelector(c ? '#main .cols' : '#main .chips');
+    if (hint) { hint.textContent = c ? 'First tap what you are doing' : 'First tap the course'; hint.className = 'gohint'; void hint.offsetWidth; hint.className = 'gohint nudge'; }
+    if (box) {
+      box.classList.remove('flash'); void box.offsetWidth; box.classList.add('flash');
+      if (box.getBoundingClientRect().top < 0) window.scrollTo(0, 0);
+    }
+    return;
+  }
+  var now = Date.now();
+  S.active = { key: sel, course: c, start: now, askAt: now + CONFIG.askAfterMin * MIN };
+  sel = null; selCourse = null;
+  hideToast();
+  save();
+  lockUntil = now + 800;
+  render();
+  window.scrollTo(0, 0);
+  try { if (navigator.vibrate) navigator.vibrate(40); } catch (e) {}
+}
+function stopSession() {
+  var a = S.active, now = Date.now();
+  if (!a) return;
+  var e = closeSession(a, now);
+  S.active = null;
+  if (e) S.entries.push(e);
+  save();
+  lockUntil = now + 800;
+  render();
+  try { if (navigator.vibrate) navigator.vibrate([40, 60, 40]); } catch (err) {}
+  var undo = function () {
+    if (S.active || !e || !findEntry(e.id)) return;
+    removeEntry(e.id); S.active = a; save(); view = 'clock'; render();
+  };
+  if (e && FORM) openSend(undo);
+  else if (e) toast('Saved ' + fmtDur(e.min) + ' \u2013 ' + entryLabel(e), 'Undo', undo, 15000, 'ok');
+  else {
+    toast('Less than a minute \u2013 nothing saved.', 'Keep going', function () {
+      if (S.active) return;
+      S.active = a; save(); view = 'clock'; render();
+    }, 9000);
+  }
+}
+function openChange() {
+  if (!S.active) return;
+  var k = S.active.key, c = S.active.course, m = multi();
+  function draw() {
+    openSheet('<h2>' + (m ? 'Course and activity' : 'What are you doing?') + '</h2><p>The clock keeps running.</p>' +
+      (m ? chipsHTML(c, 'c') : '') + pickerHTML(k, 'k') +
+      '<button class="big primary" data-a="save">Save</button><button class="link" data-a="close">Cancel</button>', {
+      c: function (el) { c = courses()[+el.getAttribute('data-i')]; draw(); },
+      k: function (el) { k = el.getAttribute('data-key'); draw(); },
+      save: function () { if (S.active) { S.active.key = k; S.active.course = c; save(); } closeSheet(); render(); },
+      close: closeSheet
+    });
+  }
+  draw();
+}
+function openDiscard() {
+  var a = S.active;
+  if (!a) return;
+  openSheet('<h2>Delete this session?</h2><p>You clocked in for <b>' + esc(entryLabel(a)) + '</b> at ' + whenText(a.start, Date.now()) +
+    '. Nothing will be saved.</p><button class="big dangerbg" data-a="yes">Yes, delete it</button>' +
+    '<button class="big second" data-a="close">No, keep the clock running</button>', {
+    yes: function () { S.active = null; save(); closeSheet(); render(); toast('Session deleted.'); },
+    close: closeSheet
+  });
+}
+
+// ---- forgot to clock out ----
+function checkGuard() {
+  if (!S.active || !S.profile) return;
+  var now = Date.now(), el = now - S.active.start;
+  if (el >= CONFIG.maxMin * MIN) { if (!sheet || sheet.kind !== 'fix') openFix(true); return; }
+  if (!sheet && el >= CONFIG.askAfterMin * MIN && now >= (S.active.askAt || 0)) openStill();
+}
+function openStill() {
+  var a = S.active, now = Date.now();
+  openSheet('<h2>Still working?</h2><p>You clocked in for <b>' + esc(entryLabel(a)) + '</b> at ' + whenText(a.start, now) +
+    ', ' + fmtDur(Math.floor((now - a.start) / MIN)) + ' ago.</p>' +
+    '<button class="big primary" data-a="yes">Yes, still working</button>' +
+    '<button class="big second" data-a="no">No, I forgot to stop</button>', {
+    yes: function () { if (S.active) { S.active.askAt = Date.now() + CONFIG.askAgainMin * MIN; save(); } closeSheet(); },
+    no: function () { openFix(false); }
+  }, { sticky: true, kind: 'still' });
+}
+function openFix(forced) {
+  var a = S.active, now = Date.now(), start = floorMin(a.start);
+  var max = Math.min(CONFIG.maxMin, Math.floor((now - start) / MIN));
+  var dur = 0;
+  function upd() {
+    showDur(dur);
+    $('fixcalc').textContent = dur ? 'So you stopped at ' + whenText(start + dur * MIN, start) + '.' : '';
+    $('fixsave').disabled = !dur;
+  }
+  openSheet('<h2>' + (forced ? 'You forgot to clock out' : 'How long did you work?') + '</h2>' +
+    '<p>You clocked in for <b>' + esc(entryLabel(a)) + '</b> at ' + whenText(a.start, now) +
+    (forced ? ' and never clocked out. How long did you really work?' : '. Set how long you really worked.') + '</p>' +
+    durHTML() + '<p class="calc" id="fixcalc"></p>' + noteHTML('', 'Explain what you did (one line)') +
+    '<p class="err" id="fix-err"></p>' +
+    '<button class="big primary" id="fixsave" data-a="save">Save</button>' +
+    '<button class="link danger" data-a="drop">I did not work \u2013 delete this session</button>' +
+    (forced ? '' : '<button class="link" data-a="back">Back</button>') + '<p class="fine">' + handFine() + '</p>', {
+    step: function (el) { dur = stepDur(dur, el.getAttribute('data-d'), max); upd(); },
+    save: function () {
+      if (!dur || !S.active) return;
+      var err = checkNote($('f-note').value);
+      if (err) { $('fix-err').textContent = err; $('f-note').focus(); return; }
+      var e = makeEntry(a.key, start, dur, 'fixed', Date.now(), a.course, $('f-note').value);
+      S.entries.push(e); S.active = null; save(); closeSheet(); render(); openSend();
+      toast('Saved ' + fmtDur(e.min) + ' \u2013 ' + entryLabel(e), null, null, 6000, 'ok');
+    },
+    drop: function () { S.active = null; save(); closeSheet(); render(); toast('Session deleted.'); },
+    back: function () { openStill(); }
+  }, { sticky: true, kind: 'fix' });
+  $('f-note').addEventListener('input', function () { $('fix-err').textContent = ''; });
+  upd();
+}
+
+// ---- add or correct an entry by hand ----
+function openEntry(id) {
+  var e = id ? findEntry(id) : null, now = Date.now();
+  if (id && !e) return;
+  var locked = !!e && tooOld(e.start, now);       // too old: its time and its explanation can no longer be changed
+  var dur = e ? e.min : 0;
+  var cs = courses().slice();
+  if (e && e.course && cs.indexOf(e.course) < 0) cs.push(e.course);
+  var askCourse = cs.length > 1;
+  var copts = e ? '' : '<option value="">Choose\u2026</option>';
+  cs.forEach(function (c) { copts += '<option value="' + esc(c) + '"' + (e && e.course === c ? ' selected' : '') + '>' + esc(c) + '</option>'; });
+  var opts = '<option value="">Choose\u2026</option>';
+  CATS.forEach(function (c) {
+    opts += '<optgroup label="' + c.label + '">';
+    c.acts.forEach(function (a) {
+      var k = c.id + '/' + a.id;
+      opts += '<option value="' + k + '"' + (e && e.key === k ? ' selected' : '') + '>' + c.label + ' \u00b7 ' + a.label + '</option>';
+    });
+    opts += '</optgroup>';
+  });
+  function read() {
+    return { course: askCourse ? $('f-course').value : (cs[0] || ''), key: $('f-key').value,
+      start: parseLocal($('f-date').value, $('f-time').value) };
+  }
+  function upd() {
+    var r = read();
+    showDur(dur);
+    $('f-calc').textContent = (!isNaN(r.start) && dur) ? fmtTime(r.start) + ' to ' + fmtTime(r.start + dur * MIN) : '';
+    $('f-err').textContent = '';
+  }
+  openSheet('<h2>' + (e ? 'Correct this entry' : 'Add time I forgot to clock') + '</h2>' +
+    (locked ? '<p class="fine stamp">This entry is more than ' + CONFIG.backDays + ' days old. Its time can no longer be changed. ' +
+      'You can still correct ' + (askCourse ? 'the course or the activity' : 'the activity') + ', or delete the entry.</p>' : '') +
+    (askCourse ? '<label class="fld">Which course?<select id="f-course">' + copts + '</select></label>' : '') +
+    '<label class="fld">What did you do?<select id="f-key">' + opts + '</select></label>' +
+    '<div class="two-f"><label class="fld">Day<input id="f-date" type="date" max="' + isoDate(now) + '" value="' + isoDate(e ? e.start : now) + '"' +
+      (locked ? ' disabled' : ' min="' + isoDate(oldestDay(now)) + '"') + '></label>' +
+    '<label class="fld">Started at<input id="f-time" type="time" value="' + (e ? hm24(e.start) : '') + '"' + (locked ? ' disabled' : '') + '></label></div>' +
+    '<p class="durlabel">How long?</p>' + durHTML() + '<p class="calc" id="f-calc"></p>' +
+    (locked && !e.flag ? '' : noteHTML(e && e.flag ? e.note : '', !e ? 'Explain what you did (one line)' : e.flag ? 'Explanation (one line)' : 'If you change the time, explain why (one line)', locked)) +
+    (e && e.flag ? '<p class="fine stamp">' + flagText(e.flag).charAt(0).toUpperCase() + flagText(e.flag).slice(1) + ', entered ' +
+      fmtDay(handWhen(e)) + ', ' + fmtTime(handWhen(e)) + '.</p>' : '') +
+    '<p class="err" id="f-err"></p>' +
+    '<button class="big primary" data-a="save">Save</button>' +
+    (e ? '<button class="link danger" data-a="del">Delete this entry</button>' : '') +
+    '<button class="link" data-a="close">Cancel</button>' +
+    '<p class="fine">' + handFine() + ' ' + backMsg() + '</p>', {
+    step: function (el) { if (locked) return; dur = stepDur(dur, el.getAttribute('data-d'), CONFIG.maxMin); upd(); },
+    save: function () {
+      var r = read(), t = Date.now(), noteEl = $('f-note'), note = noteEl ? cleanNote(noteEl.value) : '';
+      var timeChanged = !e || floorMin(r.start) !== e.start || dur !== e.min;
+      var err = !r.course ? 'Choose the course.'
+        : (timeChanged && (locked ? backMsg() : checkBack(r.start, t))) || checkManual(S.entries, S.active, r.key, r.start, dur, t, e ? e.id : null);
+      var byHand = !locked && (!e || !!e.flag || timeChanged);     // this entry is, or now becomes, time entered by hand
+      if (!err && byHand && checkNote(note)) {
+        err = e && !e.flag ? 'You changed the time. Explain why in one line (at least ' + CONFIG.noteMin + ' letters).' : checkNote(note);
+        $('f-note').focus();
+      }
+      if (err) { $('f-err').textContent = err; return; }
+      if (!e) {
+        S.entries.push(makeEntry(r.key, r.start, dur, 'manual', t, r.course, note));
+      } else {
+        var noteChanged = byHand && note !== (e.note || '');
+        if (timeChanged || noteChanged || r.key !== e.key || r.course !== e.course) {
+          e.key = r.key; e.course = r.course; e.start = floorMin(r.start); e.min = dur; e.end = e.start + dur * MIN; e.changed = t;
+          e.rev = (e.rev || 1) + 1;
+          if (timeChanged && e.flag !== 'manual') e.flag = 'edited';
+          if (byHand) { e.note = note; if (timeChanged || noteChanged || !e.hand) e.hand = t; }
+        }
+      }
+      save(); closeSheet(); render(); openSend();
+      toast('Saved ' + fmtDur(dur) + ' \u2013 ' + entryLabel({ key: r.key, course: r.course }), null, null, 5000, 'ok');
+    },
+    del: function () {
+      openSheet('<h2>Delete this entry?</h2><p><b>' + esc(entryLabel(e)) + '</b>, ' + fmtDay(e.start) + ', ' + fmtDur(e.min) +
+        ' will be removed from your hours.</p><button class="big dangerbg" data-a="yes">Yes, delete it</button>' +
+        '<button class="big second" data-a="close">No, keep it</button>', {
+        yes: function () { removeEntry(e.id); save(); closeSheet(); render(); toast('Entry deleted.'); openSend(); },
+        close: closeSheet
+      });
+    },
+    close: closeSheet
+  }, { kind: 'form' });
+  $('f-date').addEventListener('change', upd);
+  $('f-time').addEventListener('change', upd);
+  $('f-time').addEventListener('input', upd);
+  if ($('f-note')) $('f-note').addEventListener('input', function () { $('f-err').textContent = ''; });
+  if (locked) Array.prototype.forEach.call($('sheet').querySelectorAll('[data-a=step]'), function (b) { b.disabled = true; });
+  upd();
+}
+
+// ---- menu ----
+function openMenu() {
+  openSheet('<h2>TA Clock</h2>' +
+    '<button class="big second" data-a="help">How it works</button>' +
+    '<button class="big second" data-a="profile">My name and courses</button>' +
+    '<p class="fine">Your hours are kept on this phone. Version ' + VERSION + (TEST ? ' (test data)' : '') + '</p>' +
+    '<button class="link" data-a="close">Close</button>', {
+    help: openHelp, profile: openProfile, close: closeSheet
+  });
+}
+function openHelp() {
+  openSheet('<h2>How it works</h2><ol>' +
+    '<li>Tap what you are doing, then the big <b>START</b> button.</li>' +
+    '<li>Tap <b>STOP</b> when you are done. You can close the app in between: the clock keeps running.</li>' +
+    (FORM ? '<li>After STOP, tap <b>Open the form</b>, then <b>Submit</b> on the Microsoft page that opens. That is how the department gets the entry.</li>' : '') +
+    '<li>Forgot to start? Open <b>My hours</b> and tap <b>Add time I forgot to clock</b>. This works for the last ' + CONFIG.backDays + ' days only.</li>' +
+    '<li>Forgot to stop? The app asks you how long you really worked the next time you open it.</li>' +
+    '<li>Time you enter by hand needs one line saying what you did. It is marked for ' + esc(CONFIG.reportTo) + ', with the day and time you entered it.</li>' +
+    '<li>Made a mistake? Open <b>My hours</b> and tap the entry to correct it.</li>' +
+    '<li>When asked for your hours, open <b>Send report</b>.</li></ol>' +
+    '<button class="big primary" data-a="close">OK</button>', { close: closeSheet });
+}
+function openProfile() {
+  var orig = courses().slice();
+  function draw(name, list) {
+    openSheet('<h2>My name and courses</h2>' + profileFields(name, list, true) + '<p class="err" id="p-err"></p>' +
+      '<button class="big primary" data-a="save">Save</button><button class="link" data-a="close">Cancel</button>', {
+      addcourse: function () {
+        var v = fieldValues($('sheet'));
+        v.courses.push('');
+        draw(v.name, v.courses);
+        focusLastCourse($('sheet'));
+      },
+      save: function () {
+        var v = fieldValues($('sheet')), p = checkProfile(v);
+        if (p.err) { $('p-err').textContent = p.err; return; }
+        orig.forEach(function (old, i) {        // a corrected course name is corrected in the recorded hours too
+          var nv = normCourse(v.courses[i]);
+          if (!nv || nv === old || orig.indexOf(nv) >= 0) return;
+          S.entries.forEach(function (e) { if (e.course === old) { e.course = nv; e.rev = (e.rev || 1) + 1; } });
+          if (S.active && S.active.course === old) S.active.course = nv;
+        });
+        if (p.name !== S.profile.name) S.entries.forEach(function (e) { e.rev = (e.rev || 1) + 1; });
+        S.profile = p; selCourse = null; save(); closeSheet(); render();
+      },
+      close: closeSheet
+    });
+  }
+  draw(S.profile.name, orig.length ? orig.slice() : ['']);
+}
+
+// ---- report ----
+function currentRange() { return periodRange(period, Date.now()); }
+function reportText(withList) { return buildReport(S.profile, S.entries, currentRange(), Date.now(), withList); }
+function mailUrl() {
+  var r = currentRange();
+  var head = 'mailto:' + CONFIG.reportEmail.replace(/\s+/g, '') + '?subject=' +
+    encodeURIComponent('TA hours - ' + S.profile.name + ' - ' + r.label) + '&body=';
+  var url = head + encodeURIComponent(reportText(true).replace(/\n/g, '\r\n'));
+  if (url.length > 30000) {     // very long semesters: totals only, the list goes as a file
+    url = head + encodeURIComponent((reportText(false) +
+      '\n\nThe list of entries is too long for this email. It is sent separately as a file.').replace(/\n/g, '\r\n'));
+  }
+  return url;
+}
+function sendMail() {
+  var u = mailUrl();
+  if (TEST) { window.__mail = u; toast('Test mode: the email app was not opened.'); return; }
+  location.href = u;
+}
+function download(blob, name) {
+  var a = document.createElement('a'), url = URL.createObjectURL(blob);
+  a.href = url; a.download = name; a.style.display = 'none';
+  document.body.appendChild(a); a.click();
+  setTimeout(function () { document.body.removeChild(a); URL.revokeObjectURL(url); }, 4000);
+}
+function shareFile() {
+  var r = currentRange(), name = fileName(S.profile, r), file = null;
+  var blob = new Blob(['\ufeff' + buildCSV(S.profile, S.entries, r)], { type: 'text/csv' });
+  if (TEST) { window.__file = name; toast('Test mode: nothing was shared.'); return; }
+  try { file = new File([blob], name, { type: 'text/csv' }); } catch (e) {}
+  if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+    navigator.share({ files: [file], title: 'TA hours - ' + S.profile.name + ' - ' + r.label })
+      .catch(function (err) { if (!err || err.name !== 'AbortError') download(blob, name); });
+  } else {
+    download(blob, name);
+  }
+}
+function copyText() {
+  var txt = reportText(true);
+  function ok() { toast('Report copied. Paste it into an email.', null, null, 5000, 'ok'); }
+  function byHand() {
+    var ta = document.createElement('textarea'), done = false;
+    ta.value = txt; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.top = '0'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, txt.length);
+    try { done = document.execCommand('copy'); } catch (e) {}
+    document.body.removeChild(ta);
+    if (done) ok(); else toast('Could not copy. Open "See the report" and copy it from there.', null, null, 7000);
+  }
+  if (TEST) { window.__copied = txt; toast('Test mode: nothing was copied.'); return; }
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, byHand);
+  else byHand();
+}
+
+// ---- sending the hours to the department sheet ----
+// Every entry is saved on the phone first. It is then sent to the sheet, and sent again
+// until the sheet answers that it has it. Sending twice does no harm: the sheet keeps one row per entry.
+var syncBusy = false, syncMore = false, syncTimer = 0, syncFails = 0;
+function syncItems() {
+  var items = [];
+  if (!SYNC_URL || !S.profile) return items;
+  S.entries.forEach(function (e) {
+    if ((e.sent || 0) === e.rev) return;
+    var r = entryRow(S.profile, e);
+    r.op = 'put'; r.rev = e.rev;
+    items.push(r);
+  });
+  S.gone.forEach(function (g) { items.push({ op: 'del', id: g.id }); });
+  return items;
+}
+// ---- sending through the Microsoft form ----
+// The phone cannot put an entry into the department workbook by itself: the TA has to tap Submit on a Microsoft
+// page. So one entry at a time is handed to the form, already filled in, and the TA then says whether it went.
+function pending() { return FORM && S.profile ? pendingItems(S.profile, S.entries, S.gone) : []; }
+function itemText(it) {
+  var e = it.kind === 'put' ? findEntry(it.id) : null;
+  if (!e) return 'An entry you deleted. The department has to take it out as well.';
+  return entryLabel(e) + ' \u00b7 ' + fmtDay(e.start) + ' \u00b7 ' + fmtTime(e.start) + ' to ' + fmtTime(e.end) + ' \u00b7 ' + fmtDur(e.min);
+}
+function openSend(undo) {
+  var list = pending();
+  if (!list.length) return;
+  var it = list[0], more = list.length - 1;
+  openSheet('<h2>Send to the department</h2><p class="sendwhat">' + esc(itemText(it)) + '</p>' +
+    '<ol><li>Tap <b>Open the form</b>. A Microsoft page opens with this entry filled in.</li>' +
+    '<li>On that page, tap <b>Submit</b>.</li><li>Come back to TA Clock.</li></ol>' +
+    '<a class="big primary" data-a="formgo" target="_blank" rel="noopener" href="' + esc(formLink(it)) + '">Open the form</a>' +
+    (more ? '<p class="fine">' + more + (more === 1 ? ' more entry' : ' more entries') + ' to send after this one.</p>' : '') +
+    (undo ? '<button class="big second" data-a="undo">I am still working: undo STOP</button>' : '') +
+    '<button class="link" data-a="close">Later</button>', {
+    formgo: function () {                 // the link opens the form by itself; here the app only notes what went out
+      S.handed = { id: it.id, rev: it.rev, kind: it.kind, at: Date.now() };
+      store();
+      setTimeout(openAsk, 700);
+    },
+    undo: function () { closeSheet(); if (undo) undo(); },
+    close: function () { closeSheet(); render(); }
+  }, { kind: 'send' });
+}
+function openAsk() {
+  if (!S.handed) return;
+  openSheet('<h2>Was it sent?</h2><p>After you tap <b>Submit</b>, the Microsoft page says <b>Sent. Now go back to the TA Clock app.</b></p>' +
+    '<button class="big primary" data-a="yes">Yes, it was sent</button>' +
+    '<button class="big second" data-a="again">No, open the form again</button>' +
+    '<button class="link" data-a="close">I will send it later</button>', {
+    yes: function () {
+      confirmSent();
+      closeSheet(); render();
+      if (pending().length) openSend(); else toast('All your hours have been sent to the department.', null, null, 5000, 'ok');
+    },
+    again: function () { S.handed = null; store(); openSend(); },
+    close: function () { S.handed = null; store(); closeSheet(); render(); }
+  }, { kind: 'send', sticky: true });
+}
+function confirmSent() {
+  var h = S.handed, e;
+  if (!h) return;
+  if (h.kind === 'del') S.gone = S.gone.filter(function (g) { return g.id !== h.id; });
+  else { e = findEntry(h.id); if (e && (e.sent || 0) < h.rev) e.sent = h.rev; }     // changed since: it stays to be sent again
+  S.handed = null;
+  S.lastSync = Date.now();
+  store();
+}
+function syncHTML() {
+  if (FORM) {
+    var w = pending().length;
+    if (!w) return '<p class="sync ok">\u2713 All your hours have been sent to the department.</p>';
+    return '<div class="sync wait"><span>' + w + (w === 1 ? ' entry has' : ' entries have') + ' not been sent to the department yet.</span>' +
+      '<button data-a="sendform">Send now</button></div>';
+  }
+  if (!SYNC_URL) return '';
+  var n = syncItems().length;
+  if (!n) return '<p class="sync ok">\u2713 All your hours have been sent to the department.</p>';
+  return '<div class="sync wait"><span>' + n + (n === 1 ? ' entry is' : ' entries are') + ' waiting to be sent to the department. ' +
+    (syncFails >= 3 && navigator.onLine !== false ? 'Sending is not working right now. Your hours are safe on this phone.'
+      : 'This happens by itself when the phone is online.') + '</span><button data-a="syncnow">Send now</button></div>';
+}
+function refreshSync() { if (S.profile && view === 'hours' && !sheet) renderHours(); }
+function queueSync(ms) {
+  if (!SYNC_URL) return;
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(syncNow, ms == null ? 400 : ms);
+}
+function applyAck(items, res) {        // returns how many of the things sent the sheet has confirmed
+  var revOf = {}, n = 0, saved = res.saved || [], del = res.deleted || [];
+  items.forEach(function (it) { if (it.op === 'put') revOf[it.id] = it.rev; });
+  saved.forEach(function (id) {
+    if (revOf[id] == null) return;
+    var e = findEntry(id);
+    if (e && (e.sent || 0) < revOf[id]) e.sent = revOf[id];
+    n++;
+  });
+  S.gone = S.gone.filter(function (g) { if (del.indexOf(g.id) < 0) return true; n++; return false; });
+  if (n) { S.lastSync = Date.now(); store(); }
+  return n;
+}
+function syncNow(leaving) {            // leaving === true: the app is being closed, send without waiting for the answer
+  clearTimeout(syncTimer);
+  if (!SYNC_URL || !S.profile || typeof fetch !== 'function') return;
+  if (leaving !== true && syncBusy) { syncMore = true; return; }
+  var items = syncItems().slice(0, 100);
+  if (!items.length) { if (syncFails) { syncFails = 0; refreshSync(); } return; }
+  var opts = { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, credentials: 'omit', redirect: 'follow',
+    body: JSON.stringify({ app: 'taclock', v: VERSION, device: S.device, items: items }) };
+  var ctl = null, kill = 0;
+  if (leaving === true) opts.keepalive = true;
+  else {
+    syncBusy = true;
+    if (typeof AbortController === 'function') {
+      ctl = new AbortController(); opts.signal = ctl.signal;
+      kill = setTimeout(function () { ctl.abort(); }, 40000);
+    }
+  }
+  fetch(SYNC_URL, opts).then(function (r) {
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  }).then(function (res) {
+    if (!res || res.ok !== true) throw new Error('refused');
+    return applyAck(items, res) > 0;
+  }).catch(function () { return false; }).then(function (ok) {
+    clearTimeout(kill);
+    if (leaving === true) return;
+    syncBusy = false;
+    syncFails = ok ? 0 : syncFails + 1;
+    refreshSync();
+    if (ok) { if (syncMore || syncItems().length) queueSync(200); }
+    else queueSync(Math.min(300000, 15000 * Math.pow(2, Math.min(syncFails - 1, 5))));     // 15 s, 30 s, ... 5 min
+    syncMore = false;
+  });
+}
+
+// ---- taps ----
+var A = {
+  pick: function (el) { var k = el.getAttribute('data-key'); sel = sel === k ? null : k; renderIdle(); showGo(); },
+  pickcourse: function (el) { var c = courses()[+el.getAttribute('data-i')]; selCourse = selCourse === c ? null : c; renderIdle(); showGo(); },
+  addcourse: function () {
+    if (S.profile) return;
+    draft = fieldValues($('main'));
+    draft.courses.push('');
+    renderSetup();
+    focusLastCourse($('main'));
+  },
+  go: function () { if (Date.now() < lockUntil) return; if (S.active) stopSession(); else startSession(); },
+  change: openChange,
+  discard: openDiscard,
+  nav: function (el) { view = el.getAttribute('data-view'); render(); window.scrollTo(0, 0); },
+  goclock: function () { view = 'clock'; render(); window.scrollTo(0, 0); },
+  menu: openMenu,
+  add: function () { openEntry(null); },
+  edit: function (el) { openEntry(el.getAttribute('data-id')); },
+  period: function (el) { period = el.getAttribute('data-p'); renderReport(); },
+  mail: sendMail,
+  syncnow: function () { syncFails = 0; syncNow(); },
+  sendform: function () { if (S.handed) openAsk(); else openSend(); },
+  share: shareFile,
+  copy: copyText,
+  toastact: function () { var f = toastFn; hideToast(); if (f) f(); },
+  skipinstall: function () { skipInstall = true; render(); },
+  install: function () {
+    var p = deferredPrompt;
+    if (!p) return;
+    deferredPrompt = null;
+    try { p.prompt(); } catch (e) {}
+    render();
+  },
+  saveprofile: function () {
+    var p = checkProfile(fieldValues($('main')));
+    if (p.err) { $('p-err').textContent = p.err; return; }
+    S.profile = p;
+    if (!save()) return;
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+    render();
+    openHelp();
+  }
+};
+document.addEventListener('click', function (ev) {
+  var el = ev.target && ev.target.closest ? ev.target.closest('[data-a]') : null;
+  if (!el) {
+    if (ev.target === $('modal') && sheet && !sheet.sticky) closeSheet();
+    return;
+  }
+  var a = el.getAttribute('data-a');
+  if (sheet && $('sheet').contains(el)) { if (sheet.actions[a]) sheet.actions[a](el); return; }
+  if (A[a]) A[a](el);
+});
+
+// ---- keeping the page in step with the clock ----
+function tick() {
+  if (S.active) {
+    var txt = clock(Date.now() - S.active.start), t = $('timer'), t2 = $('timer2');
+    if (t) t.textContent = txt;
+    if (t2) t2.textContent = txt;
+  }
+  checkGuard();
+}
+setInterval(tick, 1000);
+document.addEventListener('visibilitychange', function () {
+  if (document.hidden) { if (syncItems().length) syncNow(true); return; }
+  if (!sheet) render();      // a new day or a new week may have started
+  tick();
+  queueSync(0);
+  if (FORM && S.handed && !sheet) openAsk();       // back from the Microsoft page
+});
+window.addEventListener('pagehide', function () { if (syncItems().length) syncNow(true); });
+window.addEventListener('online', function () { syncFails = 0; queueSync(0); });
+window.addEventListener('pageshow', tick);
+window.addEventListener('storage', function (e) {     // the same app open in two tabs
+  if (e.key !== KEY) return;
+  S = loadState();
+  if (sheet) closeSheet();
+  render();
+});
+window.addEventListener('beforeinstallprompt', function (e) {
+  e.preventDefault();
+  deferredPrompt = e;
+  if (!S.profile) render();
+});
+window.addEventListener('appinstalled', function () { deferredPrompt = null; if (!S.profile) render(); });
+window.addEventListener('error', function () {
+  try { toast('Something went wrong. Your saved hours are safe: close the app and open it again.', null, null, 9000); } catch (e) {}
+});
+
+if (TEST) {
+  window.TAClock = {
+    get state() { return S; },
+    set: function (s) { S = s; save(); if (sheet) closeSheet(); render(); },
+    render: render, tick: tick, mailUrl: mailUrl, reportText: reportText, config: CONFIG,
+    checkNote: checkNote, form: FORM, pending: pending, formLink: formLink, readLine: readLine, syncUrl: SYNC_URL, syncItems: syncItems, syncNow: syncNow, get syncBusy() { return syncBusy; }, get syncFails() { return syncFails; },
+    csv: function () { return buildCSV(S.profile, S.entries, currentRange()); }
+  };
+}
+
+render();
+tick();
+queueSync(1000);
+if (FORM && S.handed && S.profile && !sheet) openAsk();     // the app was closed while the Microsoft page was open
+
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+}
+})();
+</script>
+</body>
+</html>

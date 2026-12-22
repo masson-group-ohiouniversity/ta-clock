@@ -16,7 +16,7 @@
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <style>
-:root{--green:#15803d;--greend:#0f5f2e;--red:#dc2626;--lec:#1d4ed8;--lab:#b45309;--ink:#111827;--mut:#667085;--line:#e3e6eb;--bg:#f4f5f7}
+:root{--green:#15803d;--greend:#0f5f2e;--red:#dc2626;--lec:#1d4ed8;--lab:#b45309;--ins:#6d28d9;--ink:#111827;--mut:#667085;--line:#e3e6eb;--bg:#f4f5f7}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0;padding:0}
@@ -46,15 +46,19 @@ nav button.on{color:var(--green)}
 /* clock, idle */
 .step{margin:2px 0 10px;font-size:17px;font-weight:700}
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.side{display:flex;flex-direction:column;gap:10px;min-width:0}
 .col{display:grid;gap:8px;align-content:start}
 .col h2{margin:0 0 1px;font-size:13px;letter-spacing:1.4px;text-transform:uppercase;text-align:center;color:#fff;border-radius:9px;padding:6px 4px;font-weight:800}
 .lecture h2{background:var(--lec)}
 .lab h2{background:var(--lab)}
+.instr h2{background:var(--ins);letter-spacing:.3px}
 .act{min-height:50px;border-radius:12px;border:2px solid;background:#fff;font-size:15.5px;font-weight:700;padding:5px 8px;line-height:1.15;transition:opacity .15s}
 .lecture .act{border-color:#bcccf7;color:#1e3a8a}
 .lab .act{border-color:#f0cf9f;color:#7c2d12}
+.instr .act{border-color:#d6c9f7;color:#4c1d95}
 .lecture .act.on{background:var(--lec);border-color:var(--lec);color:#fff}
 .lab .act.on{background:var(--lab);border-color:var(--lab);color:#fff}
+.instr .act.on{background:var(--ins);border-color:var(--ins);color:#fff}
 .cols.has .act:not(.on){opacity:.5}
 .cols.flash .act{animation:flash .7s}
 .chips{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px;margin-bottom:12px}
@@ -63,21 +67,32 @@ nav button.on{color:var(--green)}
 .chips.has .chip:not(.on){opacity:.5}
 .chips.flash .chip{animation:flash .7s}
 @keyframes flash{30%{box-shadow:0 0 0 3px rgba(220,38,38,.55)}}
-.gozone{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px 0 4px;min-height:200px}
+.gozone{flex:1;display:flex;align-items:center;justify-content:center;min-height:0}
+.gozone .go{width:150px;height:150px;font-size:30px}
+@supports (aspect-ratio:1){.gozone .go{max-width:calc(100% - 22px);height:auto;aspect-ratio:1}}
 .go{width:164px;height:164px;border-radius:50%;border:0;font-size:32px;font-weight:800;letter-spacing:1px;color:#fff;background:#c3c9d3;box-shadow:0 6px 16px rgba(16,24,40,.16);transition:background .15s,transform .08s}
 .go.ready{background:var(--green);box-shadow:0 0 0 9px rgba(21,128,61,.16),0 8px 20px rgba(21,128,61,.35)}
 .go.stop{background:var(--red);box-shadow:0 0 0 7px rgba(255,255,255,.22),0 10px 24px rgba(0,0,0,.35)}
 .go:active{transform:scale(.96)}
-.gohint{margin:14px 0 0;font-size:15.5px;font-weight:600;color:var(--mut);text-align:center;min-height:22px}
+.gohint{margin:12px 0 0;font-size:15.5px;font-weight:600;color:var(--mut);text-align:center;min-height:22px}
 .gohint.ready{color:var(--ink);font-weight:800;font-size:17px}
 .gohint.nudge{color:var(--red);animation:shake .4s}
 @keyframes shake{20%{transform:translateX(-7px)}40%{transform:translateX(7px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
-@media (max-height:845px){.act{min-height:46px}.col{gap:6px}.go{width:144px;height:144px;font-size:29px}.gozone{min-height:186px;padding-top:12px}}
-@media (max-height:780px){.act{min-height:42px;font-size:15px}.go{width:124px;height:124px;font-size:25px}.gozone{min-height:164px;padding-top:10px}.gohint{margin-top:10px}}
-@media (max-height:700px){.go{width:112px;height:112px;font-size:23px}.gozone{min-height:148px}}
-@media (max-height:940px){.multi .act{min-height:46px}.multi .col{gap:6px}.multi .go{width:144px;height:144px;font-size:29px}.multi .gozone{min-height:186px;padding-top:12px}.multi .chip{min-height:42px}.multi .step{margin-bottom:8px}}
-@media (max-height:880px){.multi .act{min-height:42px;font-size:15px}.multi .go{width:124px;height:124px;font-size:25px}.multi .gozone{min-height:164px;padding-top:10px}.multi .gohint{margin-top:10px}.multi .chips{margin-bottom:10px}}
-@media (max-height:800px){.multi .act{min-height:38px}.multi .col{gap:5px}.multi .chip{min-height:38px}.multi .go{width:104px;height:104px;font-size:21px}.multi .gozone{min-height:138px;padding-top:8px}.multi .step{margin-bottom:6px;font-size:16px}}
+/* the activity menu on shorter screens: lower buttons, so that everything stays on one screen where it can */
+@media (max-height:900px){.act{min-height:46px}.col{gap:6px}}
+@media (max-height:860px){.act{min-height:44px}.gozone .go{width:140px;height:140px;font-size:28px}}
+@media (max-height:820px){.act{min-height:42px;font-size:15px}.gohint{margin-top:10px}}
+@media (max-height:740px){.act{min-height:40px}.col{gap:5px}.side{gap:8px}.gozone .go{width:128px;height:128px;font-size:26px}}
+@media (max-height:700px){.act{min-height:38px}.gozone .go{width:118px;height:118px;font-size:24px}}
+@media (max-height:670px){.act{min-height:36px}.col{gap:4px}.col h2{padding:4px}.step{margin-bottom:6px;font-size:16px}.gozone .go{width:110px;height:110px;font-size:22px}}
+@media (max-width:340px){.instr h2{font-size:11.5px;letter-spacing:0}}
+/* the same with the row of courses above it */
+@media (max-height:995px){.multi .act{min-height:46px}.multi .col{gap:6px}.multi .chip{min-height:42px}.multi .step{margin-bottom:8px}}
+@media (max-height:960px){.multi .act{min-height:44px}}
+@media (max-height:925px){.multi .act{min-height:42px;font-size:15px}.multi .chips{margin-bottom:10px}.multi .gohint{margin-top:10px}.multi .gozone .go{width:136px;height:136px;font-size:27px}}
+@media (max-height:900px){.multi .act{min-height:40px}.multi .col{gap:5px}.multi .side{gap:8px}.multi .chip{min-height:40px}.multi .gozone .go{width:128px;height:128px;font-size:26px}}
+@media (max-height:870px){.multi .act{min-height:38px}.multi .chip{min-height:38px}.multi .step{margin-bottom:6px;font-size:16px}.multi .gozone .go{width:118px;height:118px;font-size:24px}}
+@media (max-height:830px){.multi .act{min-height:36px}.multi .col{gap:4px}.multi .col h2{padding:4px}.multi .gozone .go{width:110px;height:110px;font-size:22px}}
 
 /* clock, running */
 #app.running{background:var(--greend)}
@@ -138,6 +153,7 @@ a.big{box-sizing:border-box;text-align:center;text-decoration:none;line-height:3
 .tag{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px}
 .tag.lecture{background:var(--lec)}
 .tag.lab{background:var(--lab)}
+.tag.instr{background:var(--ins)}
 
 /* report */
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
@@ -170,6 +186,7 @@ a.big{box-sizing:border-box;text-align:center;text-decoration:none;line-height:3
 #sheet p.err{margin:0 0 10px}
 #sheet .big{margin-top:10px}
 #sheet .cols{margin-bottom:6px}
+#sheet .col h2{margin:0 0 1px;font-size:13px}
 #sheet ol{margin:0 0 14px;padding-left:22px;font-size:16px}
 #sheet li{margin-bottom:8px}
 .fld{display:block;margin:0 0 12px;font-size:14px;font-weight:700;color:#344054}
@@ -236,6 +253,7 @@ var CONFIG = {
 };
 
 // Same duty on the same line in both columns: preparation, the teaching itself, grading, office hours, then the occasional ones.
+// side 1 = right-hand column of the menu (Lab, with Instrumentation under it); the START button fills the space under Lecture.
 var CATS = [
   { id: 'lecture', label: 'Lecture', acts: [
     { id: 'prep', label: 'Course preparation' },
@@ -244,13 +262,18 @@ var CATS = [
     { id: 'office', label: 'Office hours' },
     { id: 'proctoring', label: 'Proctoring' }
   ] },
-  { id: 'lab', label: 'Lab', acts: [
+  { id: 'lab', label: 'Lab', side: 1, acts: [
     { id: 'prep', label: 'Lab preparation' },
     { id: 'labtime', label: 'Lab time' },
     { id: 'grading', label: 'Grading' },
     { id: 'office', label: 'Office hours' },
     { id: 'makeup', label: 'Make-up lab time' },
     { id: 'meeting', label: 'Weekly meeting' }
+  ] },
+  { id: 'instr', label: 'Instrumentation', side: 1, acts: [
+    { id: 'maintenance', label: 'Maintenance' },
+    { id: 'troubleshooting', label: 'Troubleshooting' },
+    { id: 'training', label: 'Training' }
   ] }
 ];
 
@@ -604,7 +627,7 @@ function fileName(profile, range) {
 // ---------------------------------------------------------------------------
 // The page
 // ---------------------------------------------------------------------------
-var VERSION = '0.9';
+var VERSION = '0.10';
 var TEST = /[?&]test\b/.test(location.search);          // ?test keeps test data apart from real hours
 var KEY = TEST ? 'taclock.test.v1' : 'taclock.v1';
 // Test data never goes to the department: with ?test nothing is sent and the sign-in step is off.
@@ -735,18 +758,19 @@ function closeSheet() {
   $('sheet').innerHTML = '';
   document.body.classList.remove('noscroll');
 }
-function pickerHTML(selected, action) {
-  var h = '<div class="cols' + (selected ? ' has' : '') + '">';
+function pickerHTML(selected, action, under) {      // under: what goes below the first column (the START button)
+  var side = ['', ''];
   CATS.forEach(function (c) {
-    h += '<div class="col ' + c.id + '"><h2>' + c.label + '</h2>';
+    var h = '<div class="col ' + c.id + '"><h2>' + c.label + '</h2>';
     c.acts.forEach(function (a) {
       var k = c.id + '/' + a.id;
       h += '<button class="act' + (selected === k ? ' on' : '') + '" data-a="' + action + '" data-key="' + k +
         '" aria-pressed="' + (selected === k) + '">' + a.label + '</button>';
     });
-    h += '</div>';
+    side[c.side ? 1 : 0] += h + '</div>';
   });
-  return h + '</div>';
+  return '<div class="cols' + (selected ? ' has' : '') + '"><div class="side">' + side[0] + (under || '') +
+    '</div><div class="side">' + side[1] + '</div></div>';
 }
 function noteHTML(value, label, off) {      // the one-line explanation asked for whenever time is entered by hand
   return '<label class="fld">' + label + '<input id="f-note" type="text" maxlength="' + NOTE_MAX + '" autocomplete="off" ' +
@@ -806,9 +830,9 @@ function renderIdle() {
     : (m ? 'Tap the course and the activity, then START' : 'Tap what you are doing, then START');
   lastNotice = clockNotice();
   $('main').innerHTML = lastNotice + (m ? '<p class="step">Which course?</p>' + chipsHTML(selCourse, 'pickcourse') : '') +
-    '<p class="step">What are you doing?</p>' + pickerHTML(sel, 'pick') +
-    '<div class="gozone"><button id="go" class="go' + (ready ? ' ready' : '') + '" data-a="go">START</button>' +
-    '<p id="gohint" class="gohint' + (ready ? ' ready' : '') + '">' + esc(hint) + '</p></div>';
+    '<p class="step">What are you doing?</p>' +
+    pickerHTML(sel, 'pick', '<div class="gozone"><button id="go" class="go' + (ready ? ' ready' : '') + '" data-a="go">START</button></div>') +
+    '<p id="gohint" class="gohint' + (ready ? ' ready' : '') + '">' + esc(hint) + '</p>';
 }
 function renderRunning() {
   var a = S.active, now = Date.now();
@@ -911,7 +935,7 @@ function renderReport() {
     h += '<button data-a="period" data-p="' + p[0] + '" class="' + (period === p[0] ? 'on' : '') + '" aria-pressed="' + (period === p[0]) + '">' + p[1] + '</button>';
   });
   h += '</div><div class="stat tot"><span>' + esc(r.label) + '</span><b>' + fmtDur(t.total) + '</b>' +
-    '<em>' + t.n + (t.n === 1 ? ' entry' : ' entries') + ' \u00b7 Lecture ' + fmtDur(t.byCat.lecture) + ' \u00b7 Lab ' + fmtDur(t.byCat.lab) + '</em>';
+    '<em>' + t.n + (t.n === 1 ? ' entry' : ' entries') + CATS.map(function (c) { return t.byCat[c.id] ? ' \u00b7 ' + c.label + ' ' + fmtDur(t.byCat[c.id]) : ''; }).join('') + '</em>';
   var names = courseNames(S.profile, t);
   if (names.length > 1) names.forEach(function (nm) {
     h += '<em>' + esc(nm || 'No course') + ': ' + fmtDur(t.byCourse[nm] ? t.byCourse[nm].total : 0) + '</em>';
